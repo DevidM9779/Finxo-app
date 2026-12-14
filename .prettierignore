@@ -1,0 +1,12 @@
+dist/
+dev-dist/
+coverage/
+playwright-report/
+test-results/
+pnpm-lock.yaml
+# Prose docs and protected files (CLAUDE.md "Hard Boundaries"): never reformat.
+CLAUDE.md
+docs/
+src/engine/__fixtures__/
+src/data/
+src/db/migrations/

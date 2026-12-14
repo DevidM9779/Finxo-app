@@ -1,0 +1,169 @@
+# Finxo: Product Vision and Scope
+
+Finxo is a personal-finance simulator that runs in the browser as a single-page web app. Users enter their real financial situation and see it as one interactive Sankey diagram. They project it decades forward, then change the diagram until they find a set of decisions that gets them where they want to be.
+
+Read this before feature work. Use the **Glossary** terms exactly, in code and in UI. Architecture decisions live in [`decisions/`](decisions/).
+
+## 1. Problem and vision
+
+Many adults reach their 40s without knowing what a 401(k) is, how much interest their credit card is costing them, or how much of each mortgage payment is just interest. Nobody taught them, and the tools that exist are split in two. Net-worth trackers show where you are today. Calculators (retirement, mortgage, debt payoff) answer one isolated question at a time. Neither shows the whole picture, and neither shows how today's habits compound over decades.
+
+Finxo combines the two:
+
+1. **Paint the full picture today.** Gross pay flows through taxes and pre-tax savings into take-home pay, then into expenses, debts, savings and investments. It is one diagram.
+2. **Show the future if nothing changes.** The same picture is projected month by month to a target age.
+3. **Let users play.** Users drag, edit and add flows like a simulator and immediately see how the future changes compared with doing nothing.
+4. **Teach through what they see.** Charts and in-context explanations make the case. A credit-card balance looks like a _negative investment_ compounding against you. A mortgage shows how much of every payment is interest, from day 1 until payoff.
+
+The goal is that people learn to manage their money and understand **why acting now matters**.
+
+### Who it's for
+
+Finxo has two equal primary personas. Each gets its own onboarding path (see `OnboardingPath`):
+
+|         | **Starting out** (`starting-out`)                                    | **Catching up** (`catching-up`)                                              |
+| ------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Who     | Early career, roughly 20–35. First or early job.                     | Mid-career, roughly 35–50. Behind on retirement savings.                     |
+| Knows   | Little or no finance vocabulary. Has never invested.                 | Some vocabulary. Unsure whether they are "on track".                         |
+| Profile | Simple: a paycheck, rent, maybe a credit-card, student or auto loan. | Richer: mortgage, several accounts and debts, a household.                   |
+| Needs   | Plain language and a fast first "aha". Explain every term.           | Depth, and a clear view of how much time is left and what changes help most. |
+
+Both paths lead to the same core experience. All copy assumes the reader may have no jargon knowledge. Depth is revealed progressively.
+
+**Region:** US-only and USD in v1 (US account types, US tax concepts). Formatting goes through `Intl` so localization stays possible.
+
+## 2. Product principles
+
+1. **Show, don't lecture.** Teach with charts and consequences, not paragraphs of advice. "At the minimum payment, you'd pay an estimated $14,200 in interest" beats "pay off your credit card".
+2. **The future is the point.** Every view should be one tap away from "and what does this do over time?".
+3. **Private by default.** Financial data never leaves the device. No account, no server, no tracking.
+4. **Estimates, never promises.** Every projection is labeled as an estimate and its assumptions are visible. Market returns are shown as ranges. Copy never says "will" or "guaranteed".
+5. **Education, not advice.** We explain how things work and show consequences. We never recommend specific securities or funds.
+6. **Value before effort.** Show a first Sankey within minutes from rough numbers, then let users refine.
+7. **One picture, many lenses.** The Sankey, the projections and the Insights are views of the same FinancialProfile, not separate calculators.
+8. **Mobile first.** Every screen is designed at 375px wide first. Touch targets are at least 44px.
+
+## 3. Glossary
+
+These names are used in code (schemas, engine, components) and, where user-facing, in the UI. If you need a new concept, add it here first.
+
+**Money and time**
+
+- **Cents**: integer money amount (branded type). All stored and simulated money is Cents. See ADR 0004.
+- **Basis points (bps)**: integer rate. 1% = 100 bps. Used for APRs, returns, inflation and tax rates in schemas.
+- **Period**: one simulated month, indexed from the start month. The engine's unit of time.
+- **Horizon**: how many Periods a Projection covers. By default it runs to the user's target age (default 67), capped at 50 years.
+- **Today's dollars** (real): future amounts adjusted for inflation into present purchasing power. This is the default view.
+- **Nominal**: future amounts as actual future dollars. Available as a toggle.
+
+**The profile**
+
+- **FinancialProfile**: the user's current financial situation: Nodes, Flows, Assumptions, and personal inputs such as birth year. It is the single input to everything else.
+- **Node**: one box in the Sankey. Every Node has a `NodeKind`:
+  - `income`: money coming in (gross salary, side income).
+  - `tax`: estimated federal income tax, FICA, state tax.
+  - `pool`: a derived hub that aggregates money, such as **Take-home pay**. The user does not enter pools directly.
+  - `expense`: money spent (housing, groceries, subscriptions, benefit premiums).
+  - `debt`: a loan or credit balance that receives payments (see Debt).
+  - `account`: a savings or investment account that receives contributions (see Account).
+  - `asset`: something owned that has a market value (see Asset).
+- **Flow**: a recurring monthly movement of money from one Node to another (source, target, amount in Cents per month). It is rendered as a Sankey link.
+- **Debt**: a balance owed, with an APR, in one of two forms:
+  - `revolving`: credit-card-style. Interest compounds on the unpaid balance, and there is a minimum payment.
+  - `amortized`: fixed-term loan (mortgage, auto, student). Each payment splits into principal and interest. Extra payments go to principal.
+- **Account**: savings or investment account with a balance, contributions, a tax treatment (e.g. pre-tax 401(k), Roth, HSA, taxable brokerage, cash savings) and an **allocation** across asset classes (stocks / bonds / cash). It may have an **EmployerMatch**: a rule like "50% of contributions up to 6% of pay", shown as an extra inflow.
+- **Asset**: something owned, such as a home or car, recorded at its current **market value** (not its purchase price: a car loses a large share of its value when it leaves the dealership). It may be linked to the Debt that financed it.
+- **Equity**: Asset market value minus the remaining balance of its linked Debt. It is the part the user actually owns.
+- **Net worth**: Accounts + Assets − Debts.
+- **Assumptions**: the visible, editable inputs behind every estimate: inflation, the return dataset and its range, tax estimate parameters, target age.
+
+**Simulation**
+
+- **Baseline**: the FinancialProfile projected forward with no changes. It answers "what happens if nothing changes".
+- **Change**: one user edit applied from a given Period. Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise 401(k) contribution to 10%".
+- **Scenario**: a named set of Changes applied on top of the Baseline.
+- **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.
+- **Band**: an estimate range from historical return sequences: pessimistic / median / optimistic (10th / 50th / 90th percentile). Market-dependent results are always shown as a Band, never as one number.
+- **Comparison**: the difference between a Scenario's Projection and the Baseline's (e.g. "interest saved", "debt-free 6 years sooner", Net worth gap at target age).
+
+**Education**
+
+- **Tip**: a short contextual explanation attached to a Node, a Flow or a condition. Example, on a credit-card flow: "This balance grows at 24% APR, like an investment working against you."
+- **GlossaryTerm**: a plain-language definition of a financial term (401(k), APR, amortization, equity…), available on tap wherever the term appears.
+- **Insight**: a chart whose purpose is to teach by showing a consequence. Examples: principal vs interest in every payment until payoff, total interest at the minimum payment versus with extra payments, equity growth over time.
+- **OnboardingPath**: `starting-out` or `catching-up`. It shapes onboarding questions and tone, not the underlying model.
+
+## 4. Key user journeys
+
+1. **Onboard (minutes, not an hour).** Pick an OnboardingPath, then answer a few guided questions with rough numbers: birth year, gross income, housing, major debts, retirement savings. Finxo builds a first FinancialProfile.
+2. **See today.** The Sankey shows gross pay, then taxes and pre-tax savings (traditional 401(k), HSA, benefit premiums), then take-home pay, then expenses, debt payments, savings and investments. Tapping any Node lets the user refine it (exact APR, line items, balances) and shows its Tips.
+3. **See the future if nothing changes.** The Baseline Projection runs to the target age: Net worth, Equity, debt payoff dates, total interest paid and account Bands. It is in today's dollars, with assumptions visible.
+4. **Play.** The user changes Flows in a Scenario: pay more on a debt, raise a contribution, cut an expense, add an account. Insights update live (e.g. drag the mortgage payment up and watch the interest portion shrink and the payoff date move).
+5. **Compare.** Scenario vs Baseline, side by side: what changes, by how much, and when.
+6. **Learn along the way.** Tips, GlossaryTerms and Insights appear where they are relevant rather than in a separate course.
+7. **Keep it safe.** The user exports a backup file and can restore it on the same or another device.
+
+## 5. Feature areas
+
+Tags: **MVP** = v1 · **Later** = planned after v1 · **Maybe** = not committed.
+
+### Onboarding
+
+- **MVP**: two OnboardingPaths, quick start with rough numbers, refine later by tapping Nodes.
+- **Maybe**: start from a sample persona template.
+
+### Today's Sankey
+
+- **MVP**: interactive Sankey from gross pay to every destination. Tap to inspect and edit Nodes and Flows.
+- **MVP**: US tax estimate (federal brackets + FICA + a flat state % entered by the user), which the user can override. Labeled as an estimate, not tax preparation. See ADR 0013.
+
+### Debts
+
+- **MVP**: revolving credit-card debt shown as negative compounding. Insight: total interest and time to payoff at the minimum payment versus higher payments.
+- **MVP**: amortized loans (mortgage, auto, student) with extra-payment Changes. Insight: principal vs interest in every payment from day 1 to payoff, updating live as the payment amount changes.
+
+### Accounts and investments
+
+- **MVP**: 401(k), IRA, Roth, HSA, brokerage and savings, with balances, regular contributions, allocation and EmployerMatch.
+- **MVP**: growth projected as Bands from historical returns by asset class. See ADRs 0011 and 0012.
+- **Maybe**: more asset classes (international, small cap, REITs).
+
+### Assets, equity and net worth
+
+- **MVP**: Assets at market value, linked to their Debt. Equity is always shown, including how fast it grows and how much interest is saved when payments go up. Net worth over time.
+
+### Projections and scenarios
+
+- **MVP**: Baseline Projection to the target age. Today's dollars by default, with a nominal toggle. Assumptions visible and editable.
+- **MVP**: one Scenario with Changes, compared with the Baseline.
+- **Later**: multiple saved Scenarios. Goals (e.g. "Net worth X by 60").
+
+### Education
+
+- **MVP**: Tips, Glossary, Insights.
+- **Later**: lesson library (MDX in `src/content/`). Habit score or checklist.
+
+### Data and platform
+
+- **MVP**: local-only storage in IndexedDB, JSON export/import backup, a standard single-page web app with no backend. See ADRs 0002 and 0003.
+- **Later**: bank-account linking (e.g. Plaid) and cross-device sync. Each needs its own ADR.
+- **Later**: freemium model (paid tier details are open).
+- **Maybe**: support for other countries and currencies.
+
+## 6. Non-goals for v1
+
+- No backend, user accounts, login or cloud storage.
+- No bank linking, transaction import or automatic categorization.
+- No per-ticker or per-fund portfolio tracking. No live market data.
+- No tax filing or tax optimization advice. Taxes are a labeled estimate.
+- No recommendations of specific securities, funds or financial products.
+- No non-US tax rules, account types or currencies.
+- No network request carrying user data. No analytics or third-party SDKs.
+
+## 7. Open questions
+
+- **Asset value over time:** should v1 model depreciation (cars) and appreciation (homes), or hold Asset values flat in today's dollars?
+- **Freemium:** which features are paid, and when? Are affiliate or partner offers ever allowed, given the non-advisory positioning (ADR 0009)?
+- **Return dataset licensing:** confirm the licensing and attribution terms of the chosen historical dataset before bundling it (ADR 0012).
+- **Tax tables:** which tax year's brackets ship in v1, and what is the policy for yearly updates (ADR 0013)?
+- **Social Security:** should retirement projections include an estimated Social Security benefit?
