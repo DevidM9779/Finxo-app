@@ -71,6 +71,8 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Debt**: a balance owed, with an APR, in one of two forms:
   - `revolving`: credit-card-style. Interest compounds on the unpaid balance, and there is a minimum payment.
   - `amortized`: fixed-term loan (mortgage, auto, student). Each payment splits into principal and interest. Extra payments go to principal.
+- **LoanType**: the kind of an `amortized` Debt: `mortgage`, `auto` or `student`. In v1 it is a label: the math is the same for all three.
+- **MinimumPayment**: the smallest monthly payment a `revolving` Debt allows: that Period's interest plus 1% of the balance, at least $25, or the whole balance plus interest if that is less.
 - **Account**: savings or investment account with a balance, contributions, a tax treatment (e.g. pre-tax 401(k), Roth, HSA, taxable brokerage, cash savings) and an **allocation** across asset classes (stocks / bonds / cash). It may have an **EmployerMatch**: a rule like "50% of contributions up to 6% of pay", shown as an extra inflow.
 - **Asset**: something owned, such as a home or car, recorded at its current **market value** (not its purchase price: a car loses a large share of its value when it leaves the dealership). It may be linked to the Debt that financed it.
 - **Equity**: Asset market value minus the remaining balance of its linked Debt. It is the part the user actually owns.
@@ -89,8 +91,10 @@ These names are used in code (schemas, engine, components) and, where user-facin
 
 - **Baseline**: the FinancialProfile projected forward with no changes. It answers "what happens if nothing changes".
 - **Change**: one user edit applied from a given Period. Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise 401(k) contribution to 10%".
+- **ExtraPayment**: a Change that adds money to a Debt's principal on top of its regular payment, either `recurring` (an amount every month from one Period, optionally until another) or a one-time `lump-sum`. The regular payment stays the same, so the Debt is paid off sooner.
 - **Scenario**: a named set of Changes applied on top of the Baseline.
 - **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.
+- **DebtSchedule**: the month-by-month result of paying one Debt: for each Period the interest, the principal paid (scheduled and extra), the payment and the remaining balance, plus total interest, total paid and the number of Periods to payoff.
 - **Band**: an estimate range from historical return sequences: pessimistic / median / optimistic (10th / 50th / 90th percentile). Market-dependent results are always shown as a Band, never as one number.
 - **Comparison**: the difference between a Scenario's Projection and the Baseline's (e.g. "interest saved", "debt-free 6 years sooner", Net worth gap at target age).
 

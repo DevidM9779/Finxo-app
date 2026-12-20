@@ -11,3 +11,8 @@ export const CentsSchema = z.custom<Cents>(isCents, {
 export const NonNegativeCentsSchema = CentsSchema.refine((amount) => amount >= 0, {
   error: 'Amount must be zero or more.',
 });
+
+/** A `Cents` amount that is more than zero, e.g. a monthly payment or an ExtraPayment. */
+export const PositiveCentsSchema = CentsSchema.refine((amount) => amount > 0, {
+  error: 'Amount must be more than zero.',
+});
