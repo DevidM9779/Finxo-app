@@ -77,6 +77,14 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Net worth**: Accounts + Assets − Debts.
 - **Assumptions**: the visible, editable inputs behind every estimate: inflation, the return dataset and its range, tax estimate parameters, target age.
 
+**Taxes**
+
+- **FilingStatus**: the federal filing status the tax estimate uses: `single`, `married-filing-jointly`, `married-filing-separately` or `head-of-household`. A surviving spouse uses `married-filing-jointly`.
+- **Earner**: one person in the household who earns wages, with their monthly gross pay and PreTaxDeductions. `married-filing-jointly` has one or two Earners. Every other FilingStatus has exactly one.
+- **PreTaxDeduction**: money taken out of an Earner's gross pay before income tax. It comes in two kinds: `retirement` (traditional 401(k)/403(b) deferrals; lowers federal and state income tax but not FICA) and `cafeteria` (Section 125: payroll HSA contributions and pre-tax benefit premiums; lowers federal income tax, FICA and state tax).
+- **TaxEstimate**: the engine's estimated monthly taxes for one tax year: federal income tax, Social Security, Medicare and state tax, each marked as an estimate or a TaxOverride, plus the resulting Take-home pay.
+- **TaxOverride**: a monthly amount the user enters for one tax component (for example from a pay stub). It replaces that component's estimate.
+
 **Simulation**
 
 - **Baseline**: the FinancialProfile projected forward with no changes. It answers "what happens if nothing changes".
@@ -165,5 +173,5 @@ Tags: **MVP** = v1 · **Later** = planned after v1 · **Maybe** = not committed.
 - **Asset value over time:** should v1 model depreciation (cars) and appreciation (homes), or hold Asset values flat in today's dollars?
 - **Freemium:** which features are paid, and when? Are affiliate or partner offers ever allowed, given the non-advisory positioning (ADR 0009)?
 - **Return dataset licensing:** confirm the licensing and attribution terms of the chosen historical dataset before bundling it (ADR 0012).
-- **Tax tables:** which tax year's brackets ship in v1, and what is the policy for yearly updates (ADR 0013)?
+- ~~**Tax tables:** which tax year's brackets ship in v1, and what is the policy for yearly updates (ADR 0013)?~~ Resolved by ADR 0017 (2026 tables, yearly update via a new spec).
 - **Social Security:** should retirement projections include an estimated Social Security benefit?
