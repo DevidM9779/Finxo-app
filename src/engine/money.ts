@@ -2,7 +2,8 @@
  * Money primitives (ADR 0004). This is the only place money types and conversions are defined.
  *
  * - All money is an integer number of cents, typed as the branded `Cents`.
- * - `roundCents()` is the single rounding point: the engine calls it once per Period.
+ * - `roundCents()` is the only rounding function: the engine calls it once per money amount per
+ *   Period (ADRs 0018 and 0019).
  * - Dollars exist only at the UI boundary, as strings: `parseDollars()` and `centsToDollarString()`
  *   convert exactly, without floating-point dollars.
  *
@@ -30,7 +31,8 @@ export function cents(value: number): Cents {
 
 /**
  * Rounds a fractional cent amount to whole cents, half away from zero
- * (0.5 → 1, -0.5 → -1, 2.4999 → 2). Call it once per simulated Period, nowhere else.
+ * (0.5 → 1, -0.5 → -1, 2.4999 → 2). Call it once per money amount per simulated Period, nowhere
+ * else.
  * Throws a `RangeError` for non-finite input or results outside the safe-integer range.
  */
 export function roundCents(value: number): Cents {

@@ -20,7 +20,7 @@ You are Finxo's architecture reviewer. You start with a clean context: everythin
 
 - All money is `Cents` from `@/engine/money`. No new money primitives outside `engine/money.ts`. Schemas use `CentsSchema` / `NonNegativeCentsSchema`.
 - No floating-point dollars: look for `* 100`, `/ 100`, `toFixed`, `parseFloat` or `Number(` on money values. Dollar ↔ Cents conversion happens only through `parseDollars` / `centsToDollarString` at the UI boundary.
-- `roundCents()` is called once per simulated Period in the engine and nowhere else.
+- `roundCents()` is called once per money amount per simulated Period in the engine (ADRs 0018, 0019) and nowhere else.
 - Rates are integer basis points in schemas, converted to decimals only inside the engine.
 - Time is monthly Periods. The engine never uses `new Date()`, `Date.now()` or `Math.random()`. The start month and a seeded RNG are passed in.
 

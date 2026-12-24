@@ -73,7 +73,10 @@ These names are used in code (schemas, engine, components) and, where user-facin
   - `amortized`: fixed-term loan (mortgage, auto, student). Each payment splits into principal and interest. Extra payments go to principal.
 - **LoanType**: the kind of an `amortized` Debt: `mortgage`, `auto` or `student`. In v1 it is a label: the math is the same for all three.
 - **MinimumPayment**: the smallest monthly payment a `revolving` Debt allows: that Period's interest plus 1% of the balance, at least $25, or the whole balance plus interest if that is less.
-- **Account**: savings or investment account with a balance, contributions, a tax treatment (e.g. pre-tax 401(k), Roth, HSA, taxable brokerage, cash savings) and an **allocation** across asset classes (stocks / bonds / cash). It may have an **EmployerMatch**: a rule like "50% of contributions up to 6% of pay", shown as an extra inflow.
+- **Account**: savings or investment account with a balance, contributions, a tax treatment (e.g. pre-tax 401(k), Roth, HSA, taxable brokerage, cash savings) and an **allocation** across asset classes (stocks / bonds / cash). It may have an **EmployerMatch**.
+- **AccountType**: the kind of an Account: `401k`, `roth-401k`, `ira`, `roth-ira`, `hsa`, `brokerage` or `savings`. In v1 it is a label for the tax treatment: growth math is the same for all of them.
+- **EmployerMatch**: a rule of 1 to 3 tiers for how much an employer adds to an Account. Each tier matches a percentage of the contributions that fall within a slice of pay, for example "50% of contributions up to 6% of pay", or "100% of the first 3% of pay, then 50% of the next 2%". It is shown as an extra inflow.
+- **ContributionGrowth**: the yearly rate at which contributions, and the pay an EmployerMatch is based on, rise in a Projection. By default it equals the inflation Assumption, so contributions keep their purchasing power.
 - **Asset**: something owned, such as a home or car, recorded at its current **market value** (not its purchase price: a car loses a large share of its value when it leaves the dealership). It may be linked to the Debt that financed it.
 - **Equity**: Asset market value minus the remaining balance of its linked Debt. It is the part the user actually owns.
 - **Net worth**: Accounts + Assets − Debts.
@@ -96,6 +99,9 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.
 - **DebtSchedule**: the month-by-month result of paying one Debt: for each Period the interest, the principal paid (scheduled and extra), the payment and the remaining balance, plus total interest, total paid and the number of Periods to payoff.
 - **Band**: an estimate range from historical return sequences: pessimistic / median / optimistic (10th / 50th / 90th percentile). Market-dependent results are always shown as a Band, never as one number.
+- **HistoricalReturns**: the bundled dataset of yearly US returns for stocks, bonds and cash, plus consumer prices (CPI-U), 1928–2025.
+- **MarketPath**: one simulated market history: a 50-year sequence of HistoricalReturns years, sampled in blocks of consecutive years. In one run, every Account follows the same MarketPath.
+- **GrowthProjection**: the month-by-month result of growing a set of Accounts: for each Period, a Band of balances per Account and for the total, plus cumulative contributions and EmployerMatch, in Today's dollars and Nominal.
 - **Comparison**: the difference between a Scenario's Projection and the Baseline's (e.g. "interest saved", "debt-free 6 years sooner", Net worth gap at target age).
 
 **Education**
@@ -175,7 +181,7 @@ Tags: **MVP** = v1 · **Later** = planned after v1 · **Maybe** = not committed.
 ## 7. Open questions
 
 - **Asset value over time:** should v1 model depreciation (cars) and appreciation (homes), or hold Asset values flat in today's dollars?
-- **Freemium:** which features are paid, and when? Are affiliate or partner offers ever allowed, given the non-advisory positioning (ADR 0009)?
-- **Return dataset licensing:** confirm the licensing and attribution terms of the chosen historical dataset before bundling it (ADR 0012).
+- **Freemium:** which features are paid, and when? Are affiliate or partner offers ever allowed, given the non-advisory positioning (ADR 0009)? Before Finxo charges for anything, ask Aswath Damodaran for written confirmation that a paid product may bundle his return data: his published terms are informal (`src/data/SOURCES.md`).
+- ~~**Return dataset licensing:** confirm the licensing and attribution terms of the chosen historical dataset before bundling it (ADR 0012).~~ Resolved by ADR 0019 (Damodaran returns and BLS CPI-U, with sources and usage terms in `src/data/SOURCES.md`).
 - ~~**Tax tables:** which tax year's brackets ship in v1, and what is the policy for yearly updates (ADR 0013)?~~ Resolved by ADR 0017 (2026 tables, yearly update via a new spec).
 - **Social Security:** should retirement projections include an estimated Social Security benefit?

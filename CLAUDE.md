@@ -54,7 +54,7 @@ src/
   workers/      Comlink worker entry points wrapping engine/ for heavy sims
   lib/          UI helpers (formatting with Intl, hooks)
   content/      Educational lessons (MDX). Later, not MVP.
-  data/         Static historical return datasets (JSON) + SOURCES.md
+  data/         Static historical return datasets (JSON) + SOURCES.md, their Zod loaders, and golden tests that need the real data
   app/          Router, providers
 tests/e2e/      Playwright specs
 docs/           product.md, decisions/ (ADRs)
@@ -64,7 +64,7 @@ Unit tests sit next to their source as `*.test.ts(x)`. Dependencies flow one way
 
 ## Domain Rules
 
-- **Money is integer cents** (branded `Cents` type from `engine/money.ts`). Convert to and from dollars only at the UI boundary. Round once per simulated period with `roundCents()`. Never round anywhere else.
+- **Money is integer cents** (branded `Cents` type from `engine/money.ts`). Convert to and from dollars only at the UI boundary. Round with one `roundCents()` per money amount per simulated period (ADRs 0018, 0019). Never round anywhere else.
 - **Rates are basis points** (integer) in schemas. The engine converts them to decimals internally.
 - **Time is monthly periods.** The engine never calls `new Date()` or `Math.random()`: pass in the start month and a seeded RNG. Engine functions are pure and deterministic.
 - **Every engine change ships with tests.** For formulas, add a property test (e.g. principal + interest = payment; balance never goes negative) and a golden case that checks results against a known-correct reference.

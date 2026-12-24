@@ -32,7 +32,7 @@ Keep an internal list of open questions. Cover at least:
 
 - **Scope:** what is in and what is explicitly out. Which product area and MVP tag. Which OnboardingPath(s).
 - **Domain model:** which Glossary concepts are involved. Any **new concept** (it must be named and added to the Glossary). Schema fields and units (Cents, bps, Periods).
-- **Math:** exact formulas, rounding point (`roundCents()` once per Period), and a **known-correct reference** for each golden case (e.g. a published amortization table or calculator, with source).
+- **Math:** exact formulas, rounding points (one `roundCents()` per money amount per Period, ADRs 0018 and 0019), and a **known-correct reference** for each golden case (e.g. a published amortization table or calculator, with source).
 - **Projections:** today's dollars vs nominal. Whether a Band is needed (market returns are always Bands).
 - **Persistence:** does the Dexie shape change? Then a new migration is needed, and it needs approval.
 - **UI:** the 375px layout, interactions, 44px touch targets, empty, loading and error states.
