@@ -1,6 +1,6 @@
 # 0016. Spec-driven workflow with Claude Code commands, reviewers and guard hooks
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-13
 
 ## Context

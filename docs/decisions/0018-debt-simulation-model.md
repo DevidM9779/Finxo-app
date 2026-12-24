@@ -1,6 +1,6 @@
 # 0018. Debt simulation model: monthly interest, exact payment derivation, one rounding per amount
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-19
 
 ## Context
