@@ -16,25 +16,43 @@ export interface ProfileRepository {
   load(): Promise<FinancialProfile | null>;
   /** Validates and saves the profile, replacing any previous one. */
   save(profile: FinancialProfile): Promise<void>;
+  /**
+   * Reads the saved profile (`null` if there is none), applies `change`, then validates, saves and
+   * returns the result, all in one transaction. Use it for every edit: two edits that start at the
+   * same time are applied one after the other, so neither is lost. If anything fails, nothing is
+   * saved. `change` must be synchronous and must not modify its argument.
+   */
+  update(change: (current: FinancialProfile | null) => FinancialProfile): Promise<FinancialProfile>;
 }
 
 export function createProfileRepository(db: FinxoDb): ProfileRepository {
+  const load = async (): Promise<FinancialProfile | null> => {
+    const stored = await db.profiles.get(PROFILE_KEY);
+    if (stored === undefined) {
+      return null;
+    }
+    const result = FinancialProfileSchema.safeParse(stored);
+    if (!result.success) {
+      throw new StoredProfileInvalidError(result.error);
+    }
+    return result.data;
+  };
+
+  const save = async (profile: FinancialProfile): Promise<FinancialProfile> => {
+    const valid = FinancialProfileSchema.parse(profile);
+    await db.profiles.put(valid, PROFILE_KEY);
+    return valid;
+  };
+
   return {
-    async load() {
-      const stored = await db.profiles.get(PROFILE_KEY);
-      if (stored === undefined) {
-        return null;
-      }
-      const result = FinancialProfileSchema.safeParse(stored);
-      if (!result.success) {
-        throw new StoredProfileInvalidError(result.error);
-      }
-      return result.data;
-    },
+    load,
 
     async save(profile) {
-      const valid = FinancialProfileSchema.parse(profile);
-      await db.profiles.put(valid, PROFILE_KEY);
+      await save(profile);
+    },
+
+    update(change) {
+      return db.transaction('rw', db.profiles, async () => save(change(await load())));
     },
   };
 }

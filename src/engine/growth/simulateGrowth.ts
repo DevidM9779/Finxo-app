@@ -138,9 +138,9 @@ export function simulateGrowth(
     const toTodaysDollars = (amount: Cents) => roundCents(amount / priceLevel);
 
     for (const state of states) {
-      const { account, grossMonthlyPay = 0 } = state.input;
+      const { account, grossMonthlyIncome = 0 } = state.input;
       const contribution = roundCents(account.monthlyContribution * contributionLevel);
-      const pay = roundCents(grossMonthlyPay * contributionLevel);
+      const pay = roundCents(grossMonthlyIncome * contributionLevel);
       const match = employerMatch(contribution, pay, account.employerMatch?.tiers ?? []);
       const inflow = addCents(contribution, match);
 

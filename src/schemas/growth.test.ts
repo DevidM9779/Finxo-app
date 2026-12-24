@@ -17,7 +17,7 @@ const matchedAccount = {
     allocation: { stocksBps: 8_000, bondsBps: 2_000, cashBps: 0 },
     employerMatch: { tiers: [{ matchRateBps: 5_000, payShareBps: 600 }] },
   },
-  grossMonthlyPay: 500_000,
+  grossMonthlyIncome: 500_000,
 };
 
 /** A valid savings Account without a match. */
@@ -82,15 +82,15 @@ describe('GrowthAssumptionsSchema', () => {
 });
 
 describe('AccountGrowthInputSchema', () => {
-  it('rejects an employerMatch without grossMonthlyPay (EC-14)', () => {
+  it('rejects an employerMatch without grossMonthlyIncome (EC-14)', () => {
     const result = AccountGrowthInputSchema.safeParse({ account: matchedAccount.account });
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['grossMonthlyPay']]);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([['grossMonthlyIncome']]);
   });
 
-  it('accepts a grossMonthlyPay of 0 with an employerMatch (EC-3)', () => {
+  it('accepts a grossMonthlyIncome of 0 with an employerMatch (EC-3)', () => {
     expect(
-      AccountGrowthInputSchema.safeParse({ ...matchedAccount, grossMonthlyPay: 0 }).success,
+      AccountGrowthInputSchema.safeParse({ ...matchedAccount, grossMonthlyIncome: 0 }).success,
     ).toBe(true);
   });
 
@@ -99,11 +99,14 @@ describe('AccountGrowthInputSchema', () => {
     expect(AccountGrowthInputSchema.safeParse({ ...matchedAccount, account }).success).toBe(true);
   });
 
-  it.each([-1, 1.5, '500000'])('rejects a grossMonthlyPay of %j (EC-14)', (grossMonthlyPay) => {
-    expect(AccountGrowthInputSchema.safeParse({ ...matchedAccount, grossMonthlyPay }).success).toBe(
-      false,
-    );
-  });
+  it.each([-1, 1.5, '500000'])(
+    'rejects a grossMonthlyIncome of %j (EC-14)',
+    (grossMonthlyIncome) => {
+      expect(
+        AccountGrowthInputSchema.safeParse({ ...matchedAccount, grossMonthlyIncome }).success,
+      ).toBe(false);
+    },
+  );
 });
 
 describe('GrowthSimulationInputSchema', () => {

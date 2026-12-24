@@ -241,7 +241,7 @@ export const growthGoldenCases = [
             monthlyContribution: 50_000,
             employerMatch: { tiers: [{ matchRateBps: 5_000, payShareBps: 600 }] },
           },
-          grossMonthlyPay: 500_000,
+          grossMonthlyIncome: 500_000,
         },
       ],
       horizonPeriods: 12,
@@ -271,7 +271,7 @@ export const growthGoldenCases = [
               ],
             },
           },
-          grossMonthlyPay: 500_000,
+          grossMonthlyIncome: 500_000,
         },
       ],
       horizonPeriods: 12,
@@ -334,7 +334,7 @@ export const growthGoldenCases = [
               ],
             },
           },
-          grossMonthlyPay: 400_000,
+          grossMonthlyIncome: 400_000,
         },
         {
           account: {
@@ -416,7 +416,7 @@ export const growthGoldenCases = [
             allocation: { stocksBps: 8_000, bondsBps: 2_000, cashBps: 0 },
             employerMatch: { tiers: [{ matchRateBps: 5_000, payShareBps: 600 }] },
           },
-          grossMonthlyPay: 500_000,
+          grossMonthlyIncome: 500_000,
         },
         {
           account: {

@@ -1,6 +1,6 @@
 # 004. Unified FinancialProfile, on-device storage and JSON Backup
 
-- Status: Draft
+- Status: Approved
 - Date: 2026-12-24
 - Product area: Data and platform · MVP (also the stored data behind Today's Sankey, Debts, Accounts and investments, Assets, and Projections and scenarios)
 - OnboardingPath: both

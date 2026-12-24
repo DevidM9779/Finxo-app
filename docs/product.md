@@ -52,13 +52,14 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Cents**: integer money amount (branded type). All stored and simulated money is Cents. See ADR 0004.
 - **Basis points (bps)**: integer rate. 1% = 100 bps. Used for APRs, returns, inflation and tax rates in schemas.
 - **Period**: one simulated month, indexed from the start month. The engine's unit of time.
+- **Start month**: the calendar month (YYYY-MM) that the FinancialProfile's balances are from. Period 0 is this month, so a saved Change always points to the same date.
 - **Horizon**: how many Periods a Projection covers. By default it runs to the user's target age (default 67), capped at 50 years.
 - **Today's dollars** (real): future amounts adjusted for inflation into present purchasing power. This is the default view.
 - **Nominal**: future amounts as actual future dollars. Available as a toggle.
 
 **The profile**
 
-- **FinancialProfile**: the user's current financial situation: Nodes, Flows, Assumptions, and personal inputs such as birth year. It is the single input to everything else.
+- **FinancialProfile**: the user's current financial situation: Start month, birth year, Earners, OtherIncomes, Expenses, Debts, Accounts, Assets and Assumptions, stored together with the user's Scenarios. It is the single input to everything else. Nodes and Flows are derived from it, not stored.
 - **Node**: one box in the Sankey. Every Node has a `NodeKind`:
   - `income`: money coming in (gross salary, side income).
   - `tax`: estimated federal income tax, FICA, state tax.
@@ -68,6 +69,9 @@ These names are used in code (schemas, engine, components) and, where user-facin
   - `account`: a savings or investment account that receives contributions (see Account).
   - `asset`: something owned that has a market value (see Asset).
 - **Flow**: a recurring monthly movement of money from one Node to another (source, target, amount in Cents per month). It is rendered as a Sankey link.
+- **OtherIncome**: monthly income that isn't an Earner's pay, such as side income or child support, entered after tax. It flows straight into Take-home pay.
+- **Expense**: money spent every month, with a name, a monthly amount and an ExpenseCategory. Benefit premiums taken from gross pay belong to the Earner instead.
+- **ExpenseCategory**: the kind of an Expense: `housing`, `utilities`, `groceries`, `dining`, `transportation`, `healthcare`, `insurance`, `childcare`, `subscriptions` or `other`.
 - **Debt**: a balance owed, with an APR, in one of two forms:
   - `revolving`: credit-card-style. Interest compounds on the unpaid balance, and there is a minimum payment.
   - `amortized`: fixed-term loan (mortgage, auto, student). Each payment splits into principal and interest. Extra payments go to principal.
@@ -81,19 +85,20 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Equity**: Asset market value minus the remaining balance of its linked Debt. It is the part the user actually owns.
 - **Net worth**: Accounts + Assets − Debts.
 - **Assumptions**: the visible, editable inputs behind every estimate: inflation, the return dataset and its range, tax estimate parameters, target age.
+- **Backup**: a JSON file with a copy of the FinancialProfile, its version and its export date. It is created and read entirely on the device.
 
 **Taxes**
 
 - **FilingStatus**: the federal filing status the tax estimate uses: `single`, `married-filing-jointly`, `married-filing-separately` or `head-of-household`. A surviving spouse uses `married-filing-jointly`.
 - **Earner**: one person in the household who earns wages, with their monthly gross pay and PreTaxDeductions. `married-filing-jointly` has one or two Earners. Every other FilingStatus has exactly one.
-- **PreTaxDeduction**: money taken out of an Earner's gross pay before income tax. It comes in two kinds: `retirement` (traditional 401(k)/403(b) deferrals; lowers federal and state income tax but not FICA) and `cafeteria` (Section 125: payroll HSA contributions and pre-tax benefit premiums; lowers federal income tax, FICA and state tax).
+- **PreTaxDeduction**: money taken out of an Earner's gross pay before income tax. It comes in two kinds: `retirement` (traditional 401(k)/403(b) deferrals; lowers federal and state income tax but not FICA) and `cafeteria` (Section 125: payroll HSA contributions and pre-tax benefit premiums; lowers federal income tax, FICA and state tax). In the FinancialProfile, 401(k) and payroll HSA contributions are entered once, on the Account, and the PreTaxDeductions are derived from them.
 - **TaxEstimate**: the engine's estimated monthly taxes for one tax year: federal income tax, Social Security, Medicare and state tax, each marked as an estimate or a TaxOverride, plus the resulting Take-home pay.
 - **TaxOverride**: a monthly amount the user enters for one tax component (for example from a pay stub). It replaces that component's estimate.
 
 **Simulation**
 
 - **Baseline**: the FinancialProfile projected forward with no changes. It answers "what happens if nothing changes".
-- **Change**: one user edit applied from a given Period. Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise 401(k) contribution to 10%".
+- **Change**: one user edit applied from a given Period. In v1 there are three kinds: `extra-payment` (an ExtraPayment on a Debt), `expense-amount` (a new monthly amount for an Expense) and `contribution-amount` (a new monthly contribution for an Account). Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise the 401(k) contribution to $650/month".
 - **ExtraPayment**: a Change that adds money to a Debt's principal on top of its regular payment, either `recurring` (an amount every month from one Period, optionally until another) or a one-time `lump-sum`. The regular payment stays the same, so the Debt is paid off sooner.
 - **Scenario**: a named set of Changes applied on top of the Baseline.
 - **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.

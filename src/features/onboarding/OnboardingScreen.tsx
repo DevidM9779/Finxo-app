@@ -9,8 +9,10 @@ import {
   OnboardingFormSchema,
   type OnboardingFormValues,
 } from '@/features/onboarding/onboardingFormSchema';
+import { applyQuickStart, quickStartAnswers } from '@/features/onboarding/quickStartProfile';
 import { formatCents } from '@/lib/format';
-import type { FinancialProfile } from '@/schemas/profile';
+import { startMonthOf } from '@/lib/startMonth';
+import type { QuickStart } from '@/schemas/quickStart';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -24,37 +26,44 @@ export function OnboardingScreen() {
     return <p className="text-muted-foreground">Loading…</p>;
   }
 
+  const answers = profile && quickStartAnswers(profile);
+
   return (
     <div className="flex flex-col gap-6">
-      <ProfileForm initialProfile={profile} />
-      <MonthlyRemainder profile={profile} />
+      <ProfileForm initialAnswers={answers} />
+      <MonthlyRemainder answers={answers} />
     </div>
   );
 }
 
-function toFormValues(profile: FinancialProfile | null): OnboardingFormValues {
+function toFormValues(answers: QuickStart | null): OnboardingFormValues {
   return {
-    grossMonthlyIncome: profile ? centsToDollarString(profile.grossMonthlyIncome) : '',
-    monthlyHousingExpense: profile ? centsToDollarString(profile.monthlyHousingExpense) : '',
+    grossMonthlyIncome: answers ? centsToDollarString(answers.grossMonthlyIncome) : '',
+    monthlyHousingExpense: answers ? centsToDollarString(answers.monthlyHousingExpense) : '',
   };
 }
 
-function ProfileForm({ initialProfile }: { initialProfile: FinancialProfile | null }) {
+function ProfileForm({ initialAnswers }: { initialAnswers: QuickStart | null }) {
   const titleId = useId();
   const [status, setStatus] = useState('');
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<OnboardingFormValues, unknown, FinancialProfile>({
+  } = useForm<OnboardingFormValues, unknown, QuickStart>({
     resolver: zodResolver(OnboardingFormSchema),
-    defaultValues: toFormValues(initialProfile),
+    defaultValues: toFormValues(initialAnswers),
   });
 
-  const onSubmit = async (profile: FinancialProfile) => {
+  const onSubmit = async (answers: QuickStart) => {
     setStatus('');
     try {
-      await profileRepository.save(profile);
+      await profileRepository.update((current) =>
+        applyQuickStart(current, answers, {
+          startMonth: startMonthOf(new Date()),
+          newId: () => crypto.randomUUID(),
+        }),
+      );
       setStatus('Saved on this device.');
     } catch {
       setStatus('Could not save. Please try again.');
@@ -149,10 +158,10 @@ function DollarField({
 }
 
 /** What's left of gross income after housing, from the saved profile. Taxes are not included yet. */
-function MonthlyRemainder({ profile }: { profile: FinancialProfile | null }) {
+function MonthlyRemainder({ answers }: { answers: QuickStart | null }) {
   const headingId = useId();
-  const remainder = profile
-    ? subtractCents(profile.grossMonthlyIncome, profile.monthlyHousingExpense)
+  const remainder = answers
+    ? subtractCents(answers.grossMonthlyIncome, answers.monthlyHousingExpense)
     : null;
 
   return (

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { parseDollars } from '@/engine/money';
-import { FinancialProfileSchema } from '@/schemas/profile';
+import { QuickStartSchema } from '@/schemas/quickStart';
 
 /** A dollar amount typed by the user. This is the UI boundary where dollars become Cents. */
 const dollarInput = z.string().transform((value, ctx) => {
@@ -17,12 +17,12 @@ const dollarInput = z.string().transform((value, ctx) => {
   return amount;
 });
 
-/** Form fields are strings; the parsed output is a valid FinancialProfile. */
+/** Form fields are strings; the parsed output is a valid QuickStart. */
 export const OnboardingFormSchema = z
   .object({
     grossMonthlyIncome: dollarInput,
     monthlyHousingExpense: dollarInput,
   })
-  .pipe(FinancialProfileSchema);
+  .pipe(QuickStartSchema);
 
 export type OnboardingFormValues = z.input<typeof OnboardingFormSchema>;

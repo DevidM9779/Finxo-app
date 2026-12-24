@@ -51,18 +51,18 @@ export const GrowthAssumptionsSchema = z.object({
 export type GrowthAssumptions = z.infer<typeof GrowthAssumptionsSchema>;
 
 /**
- * One Account to grow. `grossMonthlyPay` is what its EmployerMatch is based on. Pay belongs to the
- * Earner, not the Account, so it is passed next to the Account.
+ * One Account to grow. `grossMonthlyIncome` is the Earner's gross pay, which its EmployerMatch is
+ * based on. Pay belongs to the Earner, not the Account, so it is passed next to the Account.
  */
 export const AccountGrowthInputSchema = z
   .object({
     account: AccountSchema,
-    grossMonthlyPay: NonNegativeCentsSchema.optional(),
+    grossMonthlyIncome: NonNegativeCentsSchema.optional(),
   })
   .refine(
-    ({ account, grossMonthlyPay }) =>
-      account.employerMatch === undefined || grossMonthlyPay !== undefined,
-    { error: 'An employer match needs the gross monthly pay.', path: ['grossMonthlyPay'] },
+    ({ account, grossMonthlyIncome }) =>
+      account.employerMatch === undefined || grossMonthlyIncome !== undefined,
+    { error: 'An employer match needs the gross monthly income.', path: ['grossMonthlyIncome'] },
   );
 export type AccountGrowthInput = z.infer<typeof AccountGrowthInputSchema>;
 

@@ -124,7 +124,7 @@ describe('simulateGrowth: edge cases', () => {
     ['no contribution', 0, 500_000, 0, 0],
     ['no pay', 50_000, 0, 50_000, 0],
     ['a contribution above the last tier', 50_000, 500_000, 50_000, 15_000],
-  ])('%s (EC-3, EC-4)', (_label, monthlyContribution, grossMonthlyPay, contributed, matched) => {
+  ])('%s (EC-3, EC-4)', (_label, monthlyContribution, grossMonthlyIncome, contributed, matched) => {
     const input = GrowthSimulationInputSchema.parse({
       accounts: [
         {
@@ -134,7 +134,7 @@ describe('simulateGrowth: edge cases', () => {
             monthlyContribution,
             employerMatch: { tiers: [{ matchRateBps: 5_000, payShareBps: 600 }] },
           },
-          grossMonthlyPay,
+          grossMonthlyIncome,
         },
       ],
       horizonPeriods: 1,
@@ -194,10 +194,16 @@ const arbitraryAccount = fc
       }),
       { maxLength: 3 },
     ),
-    grossMonthlyPay: fc.integer({ min: 0, max: 2_000_000 }),
+    grossMonthlyIncome: fc.integer({ min: 0, max: 2_000_000 }),
   })
   .map(
-    ({ balance, monthlyContribution, allocation, tiers, grossMonthlyPay }): AccountGrowthInput => ({
+    ({
+      balance,
+      monthlyContribution,
+      allocation,
+      tiers,
+      grossMonthlyIncome,
+    }): AccountGrowthInput => ({
       account: {
         type: '401k',
         balance: cents(balance),
@@ -205,7 +211,7 @@ const arbitraryAccount = fc
         allocation,
         ...(tiers.length > 0 && { employerMatch: { tiers } }),
       },
-      grossMonthlyPay: cents(grossMonthlyPay),
+      grossMonthlyIncome: cents(grossMonthlyIncome),
     }),
   );
 
