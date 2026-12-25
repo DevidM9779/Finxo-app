@@ -101,7 +101,7 @@ None. One FlowGraph runs one tax estimate and at most 20 single-month debt simul
 - It drops Nodes without a Flow, and gives d3-sankey copies, because d3 changes its input.
 - `sankeyLeft`, `nodeSort(null)`, `linkSort(null)`, node width 10, node padding 44.
 - Height = 240 + 44 × (Nodes in the fullest column). Horizontal extent = 0 to width − 108. The last 108px hold the last column's names.
-- A Node's touch area is its box plus 22px above and below, so it is always at least 44px tall and never overlaps its neighbor. It is as wide as the column.
+- A Node's touch area is 44px tall, centered on its name and as wide as the column, so it never overlaps its neighbor. The Node's box also reacts at its full height. (Changed in T11: a touch area as tall as the box would cover whole Flows, and AC-19 needs them to be tappable.)
 - `flowRibbon(flow)` builds a closed path from `y0`, `y1` and `width`: two curves, one along each edge.
 - `fitName(name, availableWidth)` shortens a name with "…", using 6.5px per character for 12px text.
 

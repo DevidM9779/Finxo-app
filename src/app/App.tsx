@@ -1,10 +1,53 @@
+import type { ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
+import { SankeyScreen } from '@/features/sankey/SankeyScreen';
+import { cn } from '@/lib/utils';
 
 export function App() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 bg-background px-4 py-8 text-foreground">
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+}
+
+/** Every route of the app. Separate from the router, so that tests can start at any URL. */
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/"
+        element={
+          <Page width="max-w-3xl">
+            <SankeyScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/start"
+        element={
+          <Page width="max-w-md">
+            <OnboardingScreen />
+          </Page>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function Page({ width, children }: { width: string; children: ReactNode }) {
+  return (
+    <main
+      className={cn(
+        'mx-auto flex min-h-dvh w-full flex-col gap-6 bg-background px-4 py-8 text-foreground',
+        width,
+      )}
+    >
       <h1 className="text-4xl font-semibold tracking-tight">Finxo</h1>
-      <OnboardingScreen />
+      {children}
     </main>
   );
 }

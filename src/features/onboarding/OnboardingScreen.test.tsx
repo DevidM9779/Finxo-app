@@ -1,5 +1,6 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '@/db/database';
@@ -14,6 +15,18 @@ beforeEach(async () => {
   await db.profiles.clear();
 });
 
+/** Opens the form at /start. Saving goes to the Sankey at /, which is a placeholder here. */
+function renderForm() {
+  render(
+    <MemoryRouter initialEntries={['/start']}>
+      <Routes>
+        <Route path="/start" element={<OnboardingScreen />} />
+        <Route path="/" element={<p>The Sankey</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
 /** Replaces both amounts and saves. */
 async function fillAndSave(income: string, housing: string) {
   const user = userEvent.setup();
@@ -27,17 +40,12 @@ async function fillAndSave(income: string, housing: string) {
 }
 
 describe('OnboardingScreen', () => {
-  it('saves the amounts on the device and shows what is left after housing', async () => {
-    render(<OnboardingScreen />);
-    const remainder = await screen.findByRole('region', { name: 'Left after housing' });
-    expect(remainder).toHaveTextContent(/save your income and housing/i);
+  it('saves the amounts on the device and goes to the Sankey', async () => {
+    renderForm();
 
     await fillAndSave('5,000', '1500.50');
 
-    await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent('Saved on this device.');
-    });
-    expect(await within(remainder).findByText('$3,499.50')).toBeInTheDocument();
+    expect(await screen.findByText('The Sankey')).toBeInTheDocument();
     await expect(profileRepository.load()).resolves.toMatchObject({
       startMonth: startMonthOf(new Date()),
       earners: [{ name: 'You', grossMonthlyIncome: 500_000, benefitPremiums: 0 }],
@@ -59,17 +67,14 @@ describe('OnboardingScreen', () => {
       ),
     );
 
-    render(<OnboardingScreen />);
+    renderForm();
 
     expect(await screen.findByLabelText('Gross monthly income')).toHaveValue('4200.00');
     expect(screen.getByLabelText('Monthly housing')).toHaveValue('999.99');
-    expect(
-      within(screen.getByRole('region', { name: 'Left after housing' })).getByText('$3,200.01'),
-    ).toBeInTheDocument();
   });
 
   it('shows an error and saves nothing for an invalid amount', async () => {
-    render(<OnboardingScreen />);
+    renderForm();
 
     await fillAndSave('12.345', '100');
 
@@ -80,35 +85,25 @@ describe('OnboardingScreen', () => {
   });
 
   it('rejects negative amounts', async () => {
-    render(<OnboardingScreen />);
+    renderForm();
 
     await fillAndSave('-100', '100');
 
     expect(await screen.findByText('Amount must be zero or more.')).toBeInTheDocument();
     await expect(db.profiles.count()).resolves.toBe(0);
   });
-
-  it('shows a shortfall when housing costs more than income', async () => {
-    render(<OnboardingScreen />);
-
-    await fillAndSave('1000', '1250');
-
-    const remainder = screen.getByRole('region', { name: 'Left after housing' });
-    expect(await within(remainder).findByText('-$250.00')).toBeInTheDocument();
-    expect(remainder).toHaveTextContent(/housing costs more than your gross income/i);
-  });
 });
 
 describe('OnboardingScreen on a full profile', () => {
   it('changes only the income and housing (AC-17)', async () => {
     await profileRepository.save(sampleProfile);
-    render(<OnboardingScreen />);
+    renderForm();
     expect(await screen.findByLabelText('Gross monthly income')).toHaveValue('8000.00');
     expect(screen.getByLabelText('Monthly housing')).toHaveValue('500.00');
 
     await fillAndSave('9000', '600');
 
-    expect(await screen.findByText('Saved on this device.')).toBeInTheDocument();
+    expect(await screen.findByText('The Sankey')).toBeInTheDocument();
     const { earners, expenses, ...rest } = sampleProfile;
     const [housing, ...otherExpenses] = expenses;
     await expect(profileRepository.load()).resolves.toEqual({
@@ -120,7 +115,7 @@ describe('OnboardingScreen on a full profile', () => {
 
   it('saves nothing when income is below the PreTaxDeductions (EC-23)', async () => {
     await profileRepository.save(sampleProfile);
-    render(<OnboardingScreen />);
+    renderForm();
 
     // The 401(k), HSA and benefit premiums take $700 a month.
     await fillAndSave('699.99', '600');
@@ -131,12 +126,12 @@ describe('OnboardingScreen on a full profile', () => {
 
   it('adds a housing Expense when the profile has none (EC-24)', async () => {
     await profileRepository.save({ ...sampleProfile, expenses: [], scenarios: [] });
-    render(<OnboardingScreen />);
+    renderForm();
     expect(await screen.findByLabelText('Monthly housing')).toHaveValue('0.00');
 
     await fillAndSave('8000', '600');
 
-    expect(await screen.findByText('Saved on this device.')).toBeInTheDocument();
+    expect(await screen.findByText('The Sankey')).toBeInTheDocument();
     await expect(profileRepository.load()).resolves.toMatchObject({
       expenses: [{ name: 'Housing', category: 'housing', monthlyAmount: 60_000 }],
     });

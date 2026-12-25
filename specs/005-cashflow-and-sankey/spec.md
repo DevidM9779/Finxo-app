@@ -1,6 +1,6 @@
 # 005. Monthly cash flow and the interactive Sankey
 
-- Status: Draft
+- Status: Approved
 - Date: 2026-12-24
 - Product area: Today's Sankey · MVP (also uses Debts, Accounts and investments, and Education)
 - OnboardingPath: both

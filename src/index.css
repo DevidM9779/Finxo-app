@@ -29,6 +29,15 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
+  /* Sankey Nodes by NodeKind (spec 005). Checked for contrast and color blindness. */
+  --node-income: #257de0;
+  --node-pool: #257de0;
+  --node-tax: #737373;
+  --node-expense: #f47230;
+  --node-debt: #6a4ce2;
+  --node-account: #00b894;
+  --node-unallocated: #a3a3a3;
+  --node-shortfall: #dc3c3d;
 }
 
 .dark {
@@ -55,6 +64,14 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
+  --node-income: #338ced;
+  --node-pool: #338ced;
+  --node-tax: #a3a3a3;
+  --node-expense: #e76624;
+  --node-debt: #9887ef;
+  --node-account: #00a888;
+  --node-unallocated: #737373;
+  --node-shortfall: #dc3c3d;
 }
 
 @theme inline {
@@ -85,6 +102,14 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-node-income: var(--node-income);
+  --color-node-pool: var(--node-pool);
+  --color-node-tax: var(--node-tax);
+  --color-node-expense: var(--node-expense);
+  --color-node-debt: var(--node-debt);
+  --color-node-account: var(--node-account);
+  --color-node-unallocated: var(--node-unallocated);
+  --color-node-shortfall: var(--node-shortfall);
 }
 
 @layer base {

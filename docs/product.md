@@ -67,8 +67,13 @@ These names are used in code (schemas, engine, components) and, where user-facin
   - `expense`: money spent (housing, groceries, subscriptions, benefit premiums).
   - `debt`: a loan or credit balance that receives payments (see Debt).
   - `account`: a savings or investment account that receives contributions (see Account).
-  - `asset`: something owned that has a market value (see Asset).
-- **Flow**: a recurring monthly movement of money from one Node to another (source, target, amount in Cents per month). It is rendered as a Sankey link.
+  - `asset`: something owned that has a market value (see Asset). It has no monthly Flow, so a FlowGraph doesn't contain it.
+  - `unallocated`: see Unallocated.
+  - `shortfall`: see Shortfall.
+- **Flow**: a recurring monthly movement of money from one Node to another (source, target, amount in Cents per month). It is rendered as a Sankey link. A Debt's Flow is its full regular payment for the month, not only the MinimumPayment.
+- **FlowGraph**: every Node and Flow of one month, derived from the FinancialProfile. In v1 it covers Period 0, without a Scenario's Changes. It always balances: Take-home pay sends out exactly what it receives.
+- **Unallocated**: the part of Take-home pay that isn't going to any Expense, Debt or Account in the FinancialProfile.
+- **Shortfall**: the monthly amount by which outflows are more than Take-home pay. It is shown as money flowing in, because it has to come from somewhere, such as savings or new debt.
 - **OtherIncome**: monthly income that isn't an Earner's pay, such as side income or child support, entered after tax. It flows straight into Take-home pay.
 - **Expense**: money spent every month, with a name, a monthly amount and an ExpenseCategory. Benefit premiums taken from gross pay belong to the Earner instead.
 - **ExpenseCategory**: the kind of an Expense: `housing`, `utilities`, `groceries`, `dining`, `transportation`, `healthcare`, `insurance`, `childcare`, `subscriptions` or `other`.
