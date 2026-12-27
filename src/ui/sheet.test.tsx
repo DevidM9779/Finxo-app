@@ -98,3 +98,86 @@ describe('Sheet', () => {
     close.mockRestore();
   });
 });
+
+describe('Sheet with confirmClose (spec 006, EC-14)', () => {
+  async function renderAsking() {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      <StrictMode>
+        <Sheet title="Housing" onClose={onClose} confirmClose>
+          <label>
+            Rent <input />
+          </label>
+        </Sheet>
+      </StrictMode>,
+    );
+    await user.type(screen.getByLabelText('Rent'), '1500');
+    return { user, onClose, rerender };
+  }
+
+  const dialog = () => screen.getByRole<HTMLDialogElement>('dialog');
+  const pressEscape = () => {
+    fireEvent(dialog(), createEvent('cancel', dialog(), { cancelable: true }));
+  };
+  const expectQuestion = () => {
+    expect(dialog()).toHaveAccessibleName('Discard your changes?');
+    expect(dialog()).toHaveAttribute('open');
+    // The safe answer has the focus, and is at least 44px tall.
+    expect(screen.getByRole('button', { name: 'Keep editing' })).toHaveFocus();
+    for (const name of ['Keep editing', 'Discard']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('min-h-11');
+    }
+    expect(screen.queryByRole('textbox')).toBeNull();
+  };
+
+  it('asks when the user taps Close', async () => {
+    const { user, onClose } = await renderAsking();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expectQuestion();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks when the user taps the backdrop', async () => {
+    const { user, onClose } = await renderAsking();
+    await user.click(dialog());
+    expectQuestion();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('asks on Escape, and a second Escape does not answer the question', async () => {
+    const { onClose } = await renderAsking();
+    pressEscape();
+    expectQuestion();
+    pressEscape();
+    expectQuestion();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes with "Discard"', async () => {
+    const { user, onClose } = await renderAsking();
+    pressEscape();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('goes back to the same content with "Keep editing"', async () => {
+    const { user, onClose } = await renderAsking();
+    pressEscape();
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(dialog()).toHaveAccessibleName('Housing');
+    expect(screen.getByLabelText('Rent')).toHaveValue('1500');
+    expect(screen.getByLabelText('Rent')).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('opens again with the question when the browser closes it by itself', async () => {
+    const { onClose } = await renderAsking();
+    await act(async () => {
+      dialog().close();
+      await Promise.resolve();
+    });
+    expectQuestion();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});

@@ -52,7 +52,7 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Cents**: integer money amount (branded type). All stored and simulated money is Cents. See ADR 0004.
 - **Basis points (bps)**: integer rate. 1% = 100 bps. Used for APRs, returns, inflation and tax rates in schemas.
 - **Period**: one simulated month, indexed from the start month. The engine's unit of time.
-- **Start month**: the calendar month (YYYY-MM) that the FinancialProfile's balances are from. Period 0 is this month, so a saved Change always points to the same date.
+- **Start month**: the calendar month (YYYY-MM) that the FinancialProfile's balances are from. Period 0 is this month, so a saved Change always points to the same date. It moves forward only when the user updates every balance at once.
 - **Horizon**: how many Periods a Projection covers. By default it runs to the user's target age (default 67), capped at 50 years.
 - **Today's dollars** (real): future amounts adjusted for inflation into present purchasing power. This is the default view.
 - **Nominal**: future amounts as actual future dollars. Available as a toggle.

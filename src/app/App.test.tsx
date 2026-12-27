@@ -21,6 +21,7 @@ function openAt(path: string) {
 }
 
 const sankeyHeading = () => screen.findByRole('heading', { name: 'Your money each month' });
+const numbersHeading = () => screen.findByRole('heading', { name: 'Your numbers' });
 const incomeField = () => screen.findByLabelText('Gross monthly income');
 
 describe('App', () => {
@@ -50,13 +51,34 @@ describe('AppRoutes (AC-13)', () => {
     expect(await incomeField()).toHaveValue('8000.00');
   });
 
+  it('shows "Your numbers" at /numbers when a profile is saved (spec 006, AC-3)', async () => {
+    await profileRepository.save(sampleProfile);
+    openAt('/numbers');
+    expect(await numbersHeading()).toBeInTheDocument();
+  });
+
+  it('sends a new user from /numbers to the form (spec 006, AC-3)', async () => {
+    openAt('/numbers');
+    expect(await incomeField()).toHaveValue('');
+  });
+
+  it('links the Sankey and "Your numbers" to each other (spec 006, AC-3)', async () => {
+    const user = userEvent.setup();
+    await profileRepository.save(sampleProfile);
+    openAt('/');
+    await user.click(await screen.findByRole('link', { name: 'Your numbers' }));
+    expect(await numbersHeading()).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'See your month' }));
+    expect(await sankeyHeading()).toBeInTheDocument();
+  });
+
   it('sends an unknown URL to / (EC-20)', async () => {
     await profileRepository.save(sampleProfile);
     openAt('/no/such/page');
     expect(await sankeyHeading()).toBeInTheDocument();
   });
 
-  it.each(['/', '/start'])(
+  it.each(['/', '/start', '/numbers'])(
     'says so at %s when the stored data cannot be read (EC-9)',
     async (path) => {
       await db.profiles.put({ startMonth: 'December' }, PROFILE_KEY);

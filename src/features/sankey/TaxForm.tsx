@@ -4,10 +4,11 @@ import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
 import { centsToDollarString, type Cents } from '@/engine/money';
-import { FILING_STATUS_NAMES } from '@/features/sankey/nodeNames';
-import { saveEdit } from '@/features/sankey/saveEdit';
 import { dollarInput } from '@/lib/dollarInput';
-import { bpsToPercentString, parsePercent } from '@/lib/percent';
+import { FILING_STATUS_NAMES } from '@/lib/itemNames';
+import { bpsToPercentString } from '@/lib/percent';
+import { percentInput } from '@/lib/percentInput';
+import { saveEdit } from '@/lib/saveEdit';
 import type { Assumptions, FinancialProfile } from '@/schemas/profile';
 import {
   FilingStatusSchema,
@@ -17,20 +18,16 @@ import {
 } from '@/schemas/tax';
 import { Button } from '@/ui/button';
 import { DollarField } from '@/ui/dollar-field';
-import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
+import { PercentField } from '@/ui/percent-field';
 import { Select } from '@/ui/select';
 
 const TaxFormSchema = z.object({
   filingStatus: FilingStatusSchema,
-  stateTaxRateBps: z.string().transform((value, ctx) => {
-    const rate = StateTaxRateBpsSchema.safeParse(parsePercent(value));
-    if (!rate.success) {
-      ctx.addIssue({ code: 'custom', message: 'Enter a percentage from 0 to 20, like 5.25.' });
-      return z.NEVER;
-    }
-    return rate.data;
-  }),
+  stateTaxRateBps: percentInput(
+    StateTaxRateBpsSchema,
+    'Enter a percentage from 0 to 20, like 5.25.',
+  ),
   /** An empty field means "use the estimate", which is not the same as 0 (EC-7). */
   taxOverride: z.string().transform((value, ctx) => {
     if (value.trim() === '') {
@@ -118,7 +115,6 @@ export function TaxForm({
     }
   };
 
-  const rateError = errors.stateTaxRateBps?.message;
   return (
     <form
       noValidate
@@ -144,31 +140,11 @@ export function TaxForm({
           ))}
         </Select>
       </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-rate`}>State tax rate</Label>
-        <div className="relative">
-          <Input
-            id={`${id}-rate`}
-            inputMode="decimal"
-            autoComplete="off"
-            className="pr-8"
-            aria-invalid={rateError ? true : undefined}
-            aria-describedby={rateError ? `${id}-rate-error` : undefined}
-            {...register('stateTaxRateBps')}
-          />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted-foreground"
-          >
-            %
-          </span>
-        </div>
-        {rateError ? (
-          <p id={`${id}-rate-error`} className="text-sm text-destructive">
-            {rateError}
-          </p>
-        ) : null}
-      </div>
+      <PercentField
+        label="State tax rate"
+        registration={register('stateTaxRateBps')}
+        error={errors.stateTaxRateBps}
+      />
       {problem ? (
         <p role="alert" className="text-sm text-destructive">
           {problem}

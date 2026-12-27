@@ -1,6 +1,7 @@
+import { EXPENSE_CATEGORY_NAMES } from '@/lib/itemNames';
 import type { ExpenseGroup, FlowNode } from '@/schemas/flowGraph';
 import type { FinancialProfile } from '@/schemas/profile';
-import type { FilingStatus, TaxComponent } from '@/schemas/tax';
+import type { TaxComponent } from '@/schemas/tax';
 
 /** The words for the Nodes of a FlowGraph, which holds no copy itself (spec 005). */
 
@@ -18,24 +19,8 @@ const TAX_NAMES: Record<TaxComponent, string> = {
 };
 
 const EXPENSE_NAMES: Record<ExpenseGroup, string> = {
-  housing: 'Housing',
-  utilities: 'Utilities',
-  groceries: 'Groceries',
-  dining: 'Dining',
-  transportation: 'Transportation',
-  healthcare: 'Healthcare',
-  insurance: 'Insurance',
-  childcare: 'Childcare',
-  subscriptions: 'Subscriptions',
-  other: 'Other',
+  ...EXPENSE_CATEGORY_NAMES,
   'benefit-premiums': 'Benefit premiums',
-};
-
-export const FILING_STATUS_NAMES: Record<FilingStatus, string> = {
-  single: 'Single',
-  'married-filing-jointly': 'Married filing jointly',
-  'married-filing-separately': 'Married filing separately',
-  'head-of-household': 'Head of household',
 };
 
 /** A Node's full name. Debts and Accounts have the name the user gave them. */

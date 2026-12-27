@@ -20,10 +20,15 @@ import { FilingStatusSchema, StateTaxRateBpsSchema, TaxOverridesSchema } from '@
  */
 
 /** The most items each list can hold. Imported backups are untrusted, so every list has a cap. */
-const MAX_EARNERS = 2;
-const MAX_EXPENSES = 100;
-const MAX_SCENARIOS = 1;
-const MAX_ITEMS = 20;
+export const LIST_CAPS = {
+  earners: 2,
+  otherIncomes: 20,
+  expenses: 100,
+  debts: 20,
+  accounts: 20,
+  assets: 20,
+  scenarios: 1,
+} as const;
 
 /**
  * The visible, editable inputs behind every estimate. Everything has a default except
@@ -54,26 +59,34 @@ const ProfileFieldsSchema = z.object({
   earners: z
     .array(ProfileEarnerSchema)
     .min(1, { error: 'At least one earner is needed.' })
-    .max(MAX_EARNERS, { error: `At most ${String(MAX_EARNERS)} earners are allowed.` }),
+    .max(LIST_CAPS.earners, { error: `At most ${String(LIST_CAPS.earners)} earners are allowed.` }),
   otherIncomes: z
     .array(OtherIncomeSchema)
-    .max(MAX_ITEMS, { error: `At most ${String(MAX_ITEMS)} other incomes are allowed.` }),
+    .max(LIST_CAPS.otherIncomes, {
+      error: `At most ${String(LIST_CAPS.otherIncomes)} other incomes are allowed.`,
+    }),
   expenses: z
     .array(ExpenseSchema)
-    .max(MAX_EXPENSES, { error: `At most ${String(MAX_EXPENSES)} expenses are allowed.` }),
+    .max(LIST_CAPS.expenses, {
+      error: `At most ${String(LIST_CAPS.expenses)} expenses are allowed.`,
+    }),
   debts: z
     .array(ProfileDebtSchema)
-    .max(MAX_ITEMS, { error: `At most ${String(MAX_ITEMS)} debts are allowed.` }),
+    .max(LIST_CAPS.debts, { error: `At most ${String(LIST_CAPS.debts)} debts are allowed.` }),
   accounts: z
     .array(ProfileAccountSchema)
-    .max(MAX_ITEMS, { error: `At most ${String(MAX_ITEMS)} accounts are allowed.` }),
+    .max(LIST_CAPS.accounts, {
+      error: `At most ${String(LIST_CAPS.accounts)} accounts are allowed.`,
+    }),
   assets: z
     .array(AssetSchema)
-    .max(MAX_ITEMS, { error: `At most ${String(MAX_ITEMS)} assets are allowed.` }),
+    .max(LIST_CAPS.assets, { error: `At most ${String(LIST_CAPS.assets)} assets are allowed.` }),
   assumptions: AssumptionsSchema,
   scenarios: z
     .array(ScenarioSchema)
-    .max(MAX_SCENARIOS, { error: `At most ${String(MAX_SCENARIOS)} scenario is allowed.` }),
+    .max(LIST_CAPS.scenarios, {
+      error: `At most ${String(LIST_CAPS.scenarios)} scenario is allowed.`,
+    }),
 });
 
 /** Something wrong with a profile as a whole: what, and which item. */

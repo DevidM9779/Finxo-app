@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db, PROFILE_KEY } from '@/db/database';
 import { profileRepository } from '@/db/profileRepository';
 import { cents } from '@/engine/money';
+import { choice, fill, select, tapSave } from '@/features/items/__fixtures__/openSheets';
+import { useItemsStore } from '@/features/items/itemsStore';
 import { goldenProfile } from '@/features/sankey/__fixtures__/goldenGraph';
 import { SankeyScreen } from '@/features/sankey/SankeyScreen';
 import { useSankeyStore } from '@/features/sankey/sankeyStore';
@@ -15,6 +17,7 @@ import type { FinancialProfile } from '@/schemas/profile';
 beforeEach(async () => {
   await db.profiles.clear();
   useSankeyStore.setState(useSankeyStore.getInitialState());
+  useItemsStore.setState(useItemsStore.getInitialState());
 });
 
 function renderScreen() {
@@ -23,6 +26,7 @@ function renderScreen() {
       <Routes>
         <Route path="/" element={<SankeyScreen />} />
         <Route path="/start" element={<p>The start form</p>} />
+        <Route path="/numbers" element={<p>Every item</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -185,6 +189,71 @@ describe('SankeyScreen', () => {
         expect(screen.getByRole('heading', { name: 'Your money each month' })).toHaveFocus();
       });
       expect(within(diagram()).queryByRole('button', { name: /^Housing/ })).toBeNull();
+    });
+  });
+
+  describe('the item forms (spec 006, AC-25)', () => {
+    it('"Edit details" replaces the Node sheet, saves and updates the diagram', async () => {
+      const user = userEvent.setup();
+      await openWith(sampleProfile);
+      await user.click(nodeButton(/^Credit card, \$150\.00/));
+      await user.click(screen.getByRole('button', { name: 'Edit details' }));
+      // One dialog: the Node sheet is gone.
+      expect(screen.getByRole('dialog')).toHaveAccessibleName('Edit Credit card');
+      await user.click(choice('Fixed amount'));
+      await fill(user, 'Amount a month', '300');
+      await tapSave(user);
+
+      await waitFor(() => {
+        expect(nodeButton(/^Credit card, \$300\.00 a month$/)).toHaveFocus();
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('Saved on this device.');
+    });
+
+    it('gives the focus back to the Node when the form is closed', async () => {
+      const user = userEvent.setup();
+      await openWith(sampleProfile);
+      await user.click(nodeButton(/^Credit card/));
+      await user.click(screen.getByRole('button', { name: 'Edit details' }));
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(nodeButton(/^Credit card/)).toHaveFocus();
+    });
+
+    it('"Add expense" starts with the category of the Node', async () => {
+      const user = userEvent.setup();
+      await openWith(sampleProfile);
+      await user.click(nodeButton(/^Groceries, \$600\.00/));
+      await user.click(screen.getByRole('button', { name: 'Add expense' }));
+      expect(select('Category')).toHaveDisplayValue('Groceries');
+      await fill(user, 'Monthly amount', '50');
+      await tapSave(user);
+      expect(
+        await within(diagram()).findByRole('button', { name: /^Groceries, \$650\.00 a month$/ }),
+      ).toBeInTheDocument();
+    });
+
+    it('moves the focus to the heading when the item was removed (EC-27)', async () => {
+      const user = userEvent.setup();
+      await openWith(sampleProfile);
+      await user.click(nodeButton(/^Credit card/));
+      await user.click(screen.getByRole('button', { name: 'Edit details' }));
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
+      await user.click(screen.getByRole('button', { name: 'Remove' }));
+      await waitFor(() => {
+        expect(screen.getByRole('heading', { name: 'Your money each month' })).toHaveFocus();
+      });
+      expect(within(diagram()).queryByRole('button', { name: /^Credit card/ })).toBeNull();
+    });
+
+    it('links Unallocated to "Your numbers"', async () => {
+      const user = userEvent.setup();
+      await openWith(sampleProfile);
+      await user.click(nodeButton(/^Unallocated/));
+      const sheet = screen.getByRole('dialog', { name: 'Unallocated' });
+      await user.click(within(sheet).getByRole('link', { name: 'Your numbers' }));
+      expect(screen.getByText('Every item')).toBeInTheDocument();
     });
   });
 

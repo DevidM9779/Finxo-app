@@ -5,8 +5,8 @@ import { z } from 'zod';
 
 import { centsToDollarString } from '@/engine/money';
 import type { EditableAmount } from '@/features/sankey/editableAmounts';
-import { saveEdit } from '@/features/sankey/saveEdit';
 import { dollarInput } from '@/lib/dollarInput';
+import { saveEdit } from '@/lib/saveEdit';
 import { Button } from '@/ui/button';
 import { DollarField } from '@/ui/dollar-field';
 

@@ -1,22 +1,30 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { cents } from '@/engine/money';
-import { graphOf, nodeIn } from '@/features/sankey/__fixtures__/goldenGraph';
+import type { OpenSheet } from '@/features/items/itemsStore';
+import { goldenProfile, graphOf, nodeIn } from '@/features/sankey/__fixtures__/goldenGraph';
 import { NodeSheet } from '@/features/sankey/NodeSheet';
-import { sampleIds, sampleProfile } from '@/schemas/__fixtures__/profile';
-import type { FinancialProfile } from '@/schemas/profile';
+import { sampleIds, sampleProfile, testId } from '@/schemas/__fixtures__/profile';
+import { FinancialProfileSchema, type FinancialProfile } from '@/schemas/profile';
+
+const onOpenItem = vi.fn<(sheet: OpenSheet) => void>();
 
 function renderSheet(profile: FinancialProfile, nodeId: string) {
   const graph = graphOf(profile);
   render(
-    <NodeSheet
-      node={nodeIn(graph, nodeId)}
-      graph={graph}
-      profile={profile}
-      onClose={vi.fn()}
-      onSaved={vi.fn()}
-    />,
+    <MemoryRouter>
+      <NodeSheet
+        node={nodeIn(graph, nodeId)}
+        graph={graph}
+        profile={profile}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+        onOpenItem={onOpenItem}
+      />
+    </MemoryRouter>,
   );
   return screen.getByRole('dialog');
 }
@@ -92,4 +100,94 @@ describe('NodeSheet', () => {
       expect(within(sheet).queryByRole('button', { name: 'Save' })).toBeNull();
     },
   );
+});
+
+describe('the item forms behind a Node (spec 006, AC-25)', () => {
+  /** The buttons and links that lead to a form or to "Your numbers". */
+  const shortcutsIn = (sheet: HTMLElement) =>
+    [...within(sheet).queryAllByRole('button'), ...within(sheet).queryAllByRole('link')]
+      .map((control) => control.textContent)
+      // Close has an icon and no text. Save belongs to the quick fields of spec 005.
+      .filter((text) => text !== '' && text !== 'Save');
+
+  it.each([
+    ['gross-pay', 'Edit You', { kind: 'edit', list: 'earners', id: sampleIds.you }],
+    ['gross-pay', 'Add earner', { kind: 'add', list: 'earners' }],
+    ['expense:benefit-premiums', 'Edit You', { kind: 'edit', list: 'earners', id: sampleIds.you }],
+    [
+      'other-income',
+      'Edit Rental income',
+      { kind: 'edit', list: 'otherIncomes', id: sampleIds.rentalIncome },
+    ],
+    ['other-income', 'Add other income', { kind: 'add', list: 'otherIncomes' }],
+    [
+      'expense:housing',
+      'Edit Property tax and insurance',
+      { kind: 'edit', list: 'expenses', id: sampleIds.housing },
+    ],
+    ['expense:housing', 'Add expense', { kind: 'add', list: 'expenses', category: 'housing' }],
+    [cardId, 'Edit details', { kind: 'edit', list: 'debts', id: sampleIds.creditCard }],
+    [
+      `account:${sampleIds.rothIra}`,
+      'Edit details',
+      { kind: 'edit', list: 'accounts', id: sampleIds.rothIra },
+    ],
+    [
+      'employer-match',
+      'Edit 401(k)',
+      { kind: 'edit', list: 'accounts', id: sampleIds.account401k },
+    ],
+  ] as const)('%s: "%s" opens its form', async (nodeId, name, expected) => {
+    onOpenItem.mockClear();
+    const sheet = renderSheet(sampleProfile, nodeId);
+    await userEvent.setup().click(within(sheet).getByRole('button', { name }));
+    expect(onOpenItem.mock.calls).toEqual([[expected]]);
+  });
+
+  it.each([
+    ['gross-pay', ['Edit You', 'Add earner']],
+    ['expense:benefit-premiums', ['Edit You']],
+    ['other-income', ['Edit Rental income', 'Add other income']],
+    ['expense:housing', ['Edit Property tax and insurance', 'Add expense']],
+    [cardId, ['Edit details']],
+    [`account:${sampleIds.account401k}`, ['Edit details']],
+    ['employer-match', ['Edit 401(k)']],
+    ['unallocated', ['Your numbers']],
+    ['take-home-pay', []],
+    ['tax:federal', []],
+    ['tax:medicare', []],
+  ])('%s has exactly the shortcuts %j', (nodeId, shortcuts) => {
+    expect(shortcutsIn(renderSheet(sampleProfile, nodeId))).toEqual(shortcuts);
+  });
+
+  it('links a Shortfall to "Your numbers"', () => {
+    const sheet = renderSheet(goldenProfile('F2'), 'shortfall');
+    expect(shortcutsIn(sheet)).toEqual(['Your numbers']);
+    expect(within(sheet).getByRole('link')).toHaveAttribute('href', '/numbers');
+  });
+
+  it('has no Add button for a list at its cap (EC-1)', () => {
+    const couple = FinancialProfileSchema.parse({
+      ...sampleProfile,
+      earners: [
+        ...sampleProfile.earners,
+        { id: testId(50), name: 'Sam', grossMonthlyIncome: 300_000, benefitPremiums: 0 },
+      ],
+      assumptions: { ...sampleProfile.assumptions, filingStatus: 'married-filing-jointly' },
+    });
+    expect(shortcutsIn(renderSheet(couple, 'gross-pay'))).toEqual(['Edit You', 'Edit Sam']);
+    expect(screen.queryByText(/You've reached the limit/)).toBeNull();
+  });
+
+  it('says why there is no Add button (EC-1)', () => {
+    const otherIncomes = Array.from({ length: 20 }, (_, index) => ({
+      id: testId(200 + index),
+      name: `Income ${String(index + 1)}`,
+      monthlyAmount: 100,
+    }));
+    const full = FinancialProfileSchema.parse({ ...sampleProfile, otherIncomes });
+    const sheet = renderSheet(full, 'other-income');
+    expect(shortcutsIn(sheet)).toHaveLength(20);
+    expect(sheet).toHaveTextContent("You've reached the limit of 20 other incomes.");
+  });
 });

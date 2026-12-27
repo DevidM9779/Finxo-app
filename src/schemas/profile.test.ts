@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { rawSampleProfile, sampleIds, sampleProfile, testId } from '@/schemas/__fixtures__/profile';
 import { profileArbitrary } from '@/schemas/__fixtures__/profileArbitrary';
-import { AssumptionsSchema, FinancialProfileSchema } from '@/schemas/profile';
+import { AssumptionsSchema, FinancialProfileSchema, LIST_CAPS } from '@/schemas/profile';
 
 /** The smallest valid profile: one Earner and empty lists. Tests override single fields. */
 const minimalProfile = {
@@ -104,6 +104,35 @@ describe('FinancialProfileSchema: list caps (AC-4)', () => {
         assumptions: { filingStatus: 'married-filing-jointly' },
       });
     expect([0, 1, 2, 3].map(acceptsCount)).toEqual([false, true, true, false]);
+  });
+
+  it('exports the caps, so that the UI does not repeat them (spec 006, EC-1)', () => {
+    expect(LIST_CAPS).toEqual({
+      earners: 2,
+      otherIncomes: 20,
+      expenses: 100,
+      debts: 20,
+      accounts: 20,
+      assets: 20,
+      scenarios: 1,
+    });
+  });
+
+  it.each([
+    ['earners', 'At most 2 earners are allowed.'],
+    ['otherIncomes', 'At most 20 other incomes are allowed.'],
+    ['expenses', 'At most 100 expenses are allowed.'],
+    ['debts', 'At most 20 debts are allowed.'],
+    ['accounts', 'At most 20 accounts are allowed.'],
+    ['assets', 'At most 20 assets are allowed.'],
+    ['scenarios', 'At most 1 scenario is allowed.'],
+  ] as const)('%s: one item over the cap says "%s" (spec 006, EC-1)', (list, message) => {
+    const messages = (count: number) =>
+      FinancialProfileSchema.shape[list]
+        .safeParse(many(count, {}))
+        .error?.issues.map((issue) => issue.message) ?? [];
+    expect(messages(LIST_CAPS[list])).not.toContain(message);
+    expect(messages(LIST_CAPS[list] + 1)).toContain(message);
   });
 });
 

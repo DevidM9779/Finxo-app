@@ -1,20 +1,25 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { Link, Navigate } from 'react-router';
 
 import { buildFlowGraph } from '@/engine/cashflow/buildFlowGraph';
 import { taxYear2026 } from '@/engine/tax/taxYear2026';
+import { ItemSheets } from '@/features/items/ItemSheets';
+import { useItemsStore, type OpenSheet } from '@/features/items/itemsStore';
+import { StaleBalances } from '@/features/items/StaleBalances';
 import { AmountList } from '@/features/sankey/AmountList';
-import { FILING_STATUS_NAMES } from '@/features/sankey/nodeNames';
 import { NodeSheet } from '@/features/sankey/NodeSheet';
 import { SankeyDiagram } from '@/features/sankey/SankeyDiagram';
 import { TAX_SETTINGS, useSankeyStore } from '@/features/sankey/sankeyStore';
 import { TaxForm } from '@/features/sankey/TaxForm';
 import { formatCents } from '@/lib/format';
+import { FILING_STATUS_NAMES } from '@/lib/itemNames';
 import { bpsToPercentString } from '@/lib/percent';
+import { useSavedMessage } from '@/lib/useSavedMessage';
 import { useStoredProfile } from '@/lib/useStoredProfile';
 import type { FlowGraph } from '@/schemas/flowGraph';
 import type { FinancialProfile } from '@/schemas/profile';
 import { Button } from '@/ui/button';
+import { SavedMessage } from '@/ui/saved-message';
 import { Sheet } from '@/ui/sheet';
 import { UnreadableProfile } from '@/ui/unreadable-profile';
 
@@ -50,9 +55,17 @@ function Month({ profile }: { profile: FinancialProfile }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   return (
     <div className="flex flex-col gap-4">
-      <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-        Your money each month
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
+          Your money each month
+        </h2>
+        <Link
+          to="/numbers"
+          className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          Your numbers
+        </Link>
+      </div>
       {graph ? (
         <MonthGraph graph={graph} profile={profile} headingRef={headingRef} />
       ) : (
@@ -70,9 +83,6 @@ function Month({ profile }: { profile: FinancialProfile }) {
   );
 }
 
-/** How long the message after a Save stays on the screen. */
-const SAVED_MESSAGE_MS = 4_000;
-
 function MonthGraph({
   graph,
   profile,
@@ -85,6 +95,8 @@ function MonthGraph({
   const selected = useSankeyStore((state) => state.selected);
   const select = useSankeyStore((state) => state.select);
   const clear = useSankeyStore((state) => state.clear);
+  const itemSheet = useItemsStore((state) => state.sheet);
+  const openItemSheet = useItemsStore((state) => state.open);
 
   const node = graph.nodes.find(({ id }) => id === selected);
   const isGone = selected !== null && selected !== TAX_SETTINGS && !node;
@@ -98,36 +110,35 @@ function MonthGraph({
   // The store outlives the screen, so leaving the screen has to clear the selection.
   useEffect(() => clear, [clear]);
 
-  const [justSaved, setJustSaved] = useState(false);
-  useEffect(() => {
-    if (!justSaved) {
-      return;
-    }
-    const timer = setTimeout(() => {
-      setJustSaved(false);
-    }, SAVED_MESSAGE_MS);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [justSaved]);
+  const savedMessage = useSavedMessage({
+    headingRef,
+    sheetIsOpen: selected !== null || itemSheet !== null,
+    content: graph,
+  });
   const open = (nodeId: string) => {
-    setJustSaved(false);
+    savedMessage.hide();
     select(nodeId);
+  };
+  // The Node sheet closes in the same step, and first gives the focus back to its Node. So that is
+  // where the focus returns to when the form closes.
+  const openItem = (sheet: OpenSheet) => {
+    clear();
+    openItemSheet(sheet);
   };
   const onSaved = () => {
     clear();
-    setJustSaved(true);
+    savedMessage.show();
   };
-  useEffect(() => {
-    // Closing the sheet gives the focus back to the Node. If the Node is gone, because its amount
-    // is now 0, the focus is nowhere, so it goes to the heading (EC-15).
-    if (justSaved && selected === null && document.activeElement === document.body) {
-      headingRef.current?.focus();
-    }
-  }, [justSaved, selected, graph, headingRef]);
 
   return (
     <>
+      <StaleBalances
+        startMonth={profile.startMonth}
+        onUpdate={() => {
+          savedMessage.hide();
+          openItemSheet({ kind: 'balances' });
+        }}
+      />
       <EstimateLine
         graph={graph}
         profile={profile}
@@ -159,24 +170,16 @@ function MonthGraph({
           profile={profile}
           onClose={clear}
           onSaved={onSaved}
+          onOpenItem={openItem}
         />
       ) : null}
+      <ItemSheets profile={profile} onSaved={savedMessage.show} />
       {selected === TAX_SETTINGS ? (
         <Sheet title="Tax settings" onClose={clear}>
           <TaxForm assumptions={profile.assumptions} onSaved={onSaved} />
         </Sheet>
       ) : null}
-      {/* Always rendered, because screen readers only announce changes to an existing status. */}
-      <div
-        role="status"
-        className="pointer-events-none fixed inset-x-4 bottom-4 flex justify-center"
-      >
-        {justSaved ? (
-          <p className="rounded-full bg-foreground px-4 py-2 text-sm text-background">
-            Saved on this device.
-          </p>
-        ) : null}
-      </div>
+      <SavedMessage isShown={savedMessage.isShown} />
     </>
   );
 }

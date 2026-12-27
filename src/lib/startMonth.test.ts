@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { startMonthOf } from '@/lib/startMonth';
+import { formatMonth, startMonthOf } from '@/lib/startMonth';
 import { StartMonthSchema } from '@/schemas/period';
 
 describe('startMonthOf', () => {
@@ -12,5 +12,30 @@ describe('startMonthOf', () => {
   ])('%s, in local time', (_label, date, month) => {
     expect(startMonthOf(date)).toBe(month);
     expect(StartMonthSchema.safeParse(month).success).toBe(true);
+  });
+});
+
+describe('formatMonth', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['2026-12', 'December 2026'],
+    ['2000-01', 'January 2000'],
+    ['2099-12', 'December 2099'],
+  ])('writes %s as "%s"', (month, expected) => {
+    expect(formatMonth(month)).toBe(expected);
+  });
+
+  it.each([
+    ['America/Los_Angeles', 480],
+    ['Pacific/Kiritimati', -840],
+  ])('gives the same month in %s', (timeZone, offset) => {
+    vi.stubEnv('TZ', timeZone);
+    // Shows that the time zone really changed.
+    expect(new Date(2026, 0, 1).getTimezoneOffset()).toBe(offset);
+    expect(formatMonth('2026-12')).toBe('December 2026');
+    expect(formatMonth('2000-01')).toBe('January 2000');
   });
 });

@@ -1,12 +1,17 @@
+import { Link } from 'react-router';
+
+import type { OpenSheet } from '@/features/items/itemsStore';
 import { AmountsForm } from '@/features/sankey/AmountsForm';
 import { editableAmounts } from '@/features/sankey/editableAmounts';
 import { nodeBreakdown, type BreakdownRow } from '@/features/sankey/nodeBreakdown';
+import { nodeItems } from '@/features/sankey/nodeItems';
 import { nodeName } from '@/features/sankey/nodeNames';
 import { TaxForm } from '@/features/sankey/TaxForm';
 import { minimumPaymentNote, nodeTip } from '@/features/sankey/tips';
 import { formatCents } from '@/lib/format';
 import type { FlowGraph, FlowNode } from '@/schemas/flowGraph';
 import type { FinancialProfile } from '@/schemas/profile';
+import { Button } from '@/ui/button';
 import { Sheet } from '@/ui/sheet';
 
 /** Everything about one Node: its amount, how it is made up, a Tip, and what the user can edit. */
@@ -16,15 +21,19 @@ export function NodeSheet({
   profile,
   onClose,
   onSaved,
+  onOpenItem,
 }: {
   node: FlowNode;
   graph: FlowGraph;
   profile: FinancialProfile;
   onClose: () => void;
   onSaved: () => void;
+  /** Opens an item form in place of this sheet. */
+  onOpenItem: (sheet: OpenSheet) => void;
 }) {
   const note = minimumPaymentNote(node, profile);
   const fields = editableAmounts(node, profile);
+  const { shortcuts, limit } = nodeItems(node, profile);
   return (
     <Sheet title={nodeName(node, profile)} onClose={onClose}>
       <p>
@@ -53,6 +62,32 @@ export function NodeSheet({
       {fields.length > 0 ? <AmountsForm fields={fields} onSaved={onSaved} /> : null}
       {node.kind === 'tax' ? (
         <TaxForm assumptions={profile.assumptions} component={node.component} onSaved={onSaved} />
+      ) : null}
+      {shortcuts.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          {shortcuts.map(({ label, sheet }) => (
+            <Button
+              key={sheet.kind === 'edit' ? sheet.id : sheet.kind}
+              variant="secondary"
+              // An item's name can be longer than one line.
+              className="py-2 wrap-anywhere whitespace-normal"
+              onClick={() => {
+                onOpenItem(sheet);
+              }}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {limit ? <p className="text-sm text-muted-foreground">{limit}</p> : null}
+      {node.kind === 'unallocated' || node.kind === 'shortfall' ? (
+        <Link
+          to="/numbers"
+          className="inline-flex min-h-11 items-center self-start rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        >
+          Your numbers
+        </Link>
       ) : null}
     </Sheet>
   );

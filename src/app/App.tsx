@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import { NumbersScreen } from '@/features/items/NumbersScreen';
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
 import { SankeyScreen } from '@/features/sankey/SankeyScreen';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,14 @@ export function AppRoutes() {
         element={
           <Page width="max-w-3xl">
             <SankeyScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/numbers"
+        element={
+          <Page width="max-w-md">
+            <NumbersScreen />
           </Page>
         }
       />
