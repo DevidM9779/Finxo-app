@@ -112,6 +112,32 @@ describe('every removal', () => {
   );
 });
 
+describe('removing the SpareCashAccount (spec 007, AC-27)', () => {
+  const choosing = (spareCashAccountId: string) =>
+    FinancialProfileSchema.parse({
+      ...sampleProfile,
+      assumptions: { ...sampleProfile.assumptions, spareCashAccountId },
+    });
+
+  it.each([
+    ['removeAccount', (profile: FinancialProfile, id: string) => removeAccount(profile, id)],
+    ['removeEarner', (profile: FinancialProfile) => removeEarner(profile, sampleIds.you, 'remove')],
+  ])('%s drops the choice together with that Account', (_name, remove) => {
+    const result = remove(choosing(sampleIds.account401k), sampleIds.account401k);
+    expect(result.assumptions).toStrictEqual(sampleProfile.assumptions);
+  });
+
+  it('keeps a choice of another Account', () => {
+    const profile = choosing(sampleIds.rothIra);
+    for (const result of [
+      removeAccount(profile, sampleIds.hsa),
+      removeEarner(profile, sampleIds.you, 'remove'),
+    ]) {
+      expect(result.assumptions.spareCashAccountId).toBe(sampleIds.rothIra);
+    }
+  });
+});
+
 describe('removeOtherIncome and removeAsset (spec 006, AC-18)', () => {
   it('removes the OtherIncome, and nothing else', () => {
     const result = removeOtherIncome(sampleProfile, sampleIds.rentalIncome);

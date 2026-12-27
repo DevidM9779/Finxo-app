@@ -72,13 +72,28 @@ describe('AppRoutes (AC-13)', () => {
     expect(await sankeyHeading()).toBeInTheDocument();
   });
 
+  it.each(['/', '/numbers'])(
+    'links %s to the Projection, which links back (spec 007, AC-16)',
+    async (path) => {
+      const user = userEvent.setup();
+      await profileRepository.save(sampleProfile);
+      openAt(path);
+      await user.click(await screen.findByRole('link', { name: 'See your future' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Your future if nothing changes' }),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('link', { name: 'See your month' }));
+      expect(await sankeyHeading()).toBeInTheDocument();
+    },
+  );
+
   it('sends an unknown URL to / (EC-20)', async () => {
     await profileRepository.save(sampleProfile);
     openAt('/no/such/page');
     expect(await sankeyHeading()).toBeInTheDocument();
   });
 
-  it.each(['/', '/start', '/numbers'])(
+  it.each(['/', '/start', '/numbers', '/projection'])(
     'says so at %s when the stored data cannot be read (EC-9)',
     async (path) => {
       await db.profiles.put({ startMonth: 'December' }, PROFILE_KEY);

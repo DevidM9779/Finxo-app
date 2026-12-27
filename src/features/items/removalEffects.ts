@@ -7,7 +7,8 @@ import {
   removeExpense,
   removeOtherIncome,
 } from '@/db/removeFromProfile';
-import { FILING_STATUS_NAMES } from '@/lib/itemNames';
+import { spareCashAccount } from '@/engine/scenario/spareCashAccount';
+import { FILING_STATUS_NAMES, SIMULATED_POT_NAME } from '@/lib/itemNames';
 import type { FinancialProfile } from '@/schemas/profile';
 
 /** What happens to the Accounts that a removed Earner's paycheck funds (AC-17). */
@@ -56,6 +57,9 @@ export function removalEffects(
       left.assets.some((kept) => kept.id === asset.id && kept.debtId === undefined),
   );
   const changes = changeCount(profile) - changeCount(left);
+  const receiving = spareCashAccount(profile);
+  const spareCashMoves =
+    receiving !== null && !left.accounts.some((account) => account.id === receiving.id);
   return [
     ...(list === 'earners'
       ? [
@@ -63,6 +67,11 @@ export function removalEffects(
         ]
       : []),
     ...unlinked.map(({ name }) => `${name} stays, without a linked debt.`),
+    ...(spareCashMoves
+      ? [
+          `Spare cash in your projection then goes to ${spareCashAccount(left)?.name ?? SIMULATED_POT_NAME}.`,
+        ]
+      : []),
     ...(changes === 1 ? ['1 change in your scenario is removed too.'] : []),
     ...(changes > 1 ? [`${String(changes)} changes in your scenario are removed too.`] : []),
   ];

@@ -59,12 +59,20 @@ function Month({ profile }: { profile: FinancialProfile }) {
         <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
           Your money each month
         </h2>
-        <Link
-          to="/numbers"
-          className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          Your numbers
-        </Link>
+        <nav className="flex flex-wrap gap-x-4">
+          <Link
+            to="/projection"
+            className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            See your future
+          </Link>
+          <Link
+            to="/numbers"
+            className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            Your numbers
+          </Link>
+        </nav>
       </div>
       {graph ? (
         <MonthGraph graph={graph} profile={profile} headingRef={headingRef} />

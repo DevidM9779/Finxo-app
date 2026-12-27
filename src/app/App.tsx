@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { NumbersScreen } from '@/features/items/NumbersScreen';
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
+import { ProjectionScreen } from '@/features/projections/ProjectionScreen';
 import { SankeyScreen } from '@/features/sankey/SankeyScreen';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +32,14 @@ export function AppRoutes() {
         element={
           <Page width="max-w-md">
             <NumbersScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/projection"
+        element={
+          <Page width="max-w-3xl">
+            <ProjectionScreen />
           </Page>
         }
       />

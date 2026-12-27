@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { cents } from '@/engine/money';
-import { formatCents } from '@/lib/format';
+import { formatCents, formatCompactDollars, formatWholeDollars } from '@/lib/format';
 
 describe('formatCents', () => {
   it.each([
@@ -12,5 +12,27 @@ describe('formatCents', () => {
     [Number.MAX_SAFE_INTEGER, '$90,071,992,547,409.91'],
   ])('formats %d cents as %s', (amount, expected) => {
     expect(formatCents(cents(amount))).toBe(expected);
+  });
+});
+
+describe('formatWholeDollars', () => {
+  it.each([
+    [195_651_361, '$1,956,514'],
+    [-580_498, '-$5,805'],
+    [0, '$0'],
+    [-20, '$0'],
+  ])('formats %d cents as %s', (amount, expected) => {
+    expect(formatWholeDollars(cents(amount))).toBe(expected);
+  });
+});
+
+describe('formatCompactDollars', () => {
+  it.each([
+    [200_000_000, '$2M'],
+    [25_000_000, '$250K'],
+    [-200_000_000, '-$2M'],
+    [0, '$0'],
+  ])('formats %d cents as %s', (amount, expected) => {
+    expect(formatCompactDollars(cents(amount))).toBe(expected);
   });
 });

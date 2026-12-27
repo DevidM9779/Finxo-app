@@ -6,3 +6,28 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' 
 export function formatCents(amount: Cents): string {
   return usd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
 }
+
+const wholeUsd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+  signDisplay: 'negative',
+});
+
+/** For projected amounts, where cents would suggest a precision that isn't there. */
+export function formatWholeDollars(amount: Cents): string {
+  return wholeUsd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
+}
+
+const compactUsd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  notation: 'compact',
+  maximumFractionDigits: 1,
+  signDisplay: 'negative',
+});
+
+/** Short amounts such as `$2M`, for chart axes only. */
+export function formatCompactDollars(amount: Cents): string {
+  return compactUsd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
+}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { GrowthAssumptionsSchema } from '@/schemas/growth';
+import { ItemIdSchema } from '@/schemas/item';
 import { StartMonthSchema } from '@/schemas/period';
 import {
   AssetSchema,
@@ -44,6 +45,8 @@ export const AssumptionsSchema = GrowthAssumptionsSchema.extend({
     .min(18, { error: 'Target age must be at least 18.' })
     .max(100, { error: 'Target age can be at most 100.' })
     .default(67),
+  /** The Account that SpareCash goes to. Missing means automatic (ADR 0023). */
+  spareCashAccountId: ItemIdSchema.optional(),
 });
 export type Assumptions = z.infer<typeof AssumptionsSchema>;
 
@@ -60,33 +63,25 @@ const ProfileFieldsSchema = z.object({
     .array(ProfileEarnerSchema)
     .min(1, { error: 'At least one earner is needed.' })
     .max(LIST_CAPS.earners, { error: `At most ${String(LIST_CAPS.earners)} earners are allowed.` }),
-  otherIncomes: z
-    .array(OtherIncomeSchema)
-    .max(LIST_CAPS.otherIncomes, {
-      error: `At most ${String(LIST_CAPS.otherIncomes)} other incomes are allowed.`,
-    }),
-  expenses: z
-    .array(ExpenseSchema)
-    .max(LIST_CAPS.expenses, {
-      error: `At most ${String(LIST_CAPS.expenses)} expenses are allowed.`,
-    }),
+  otherIncomes: z.array(OtherIncomeSchema).max(LIST_CAPS.otherIncomes, {
+    error: `At most ${String(LIST_CAPS.otherIncomes)} other incomes are allowed.`,
+  }),
+  expenses: z.array(ExpenseSchema).max(LIST_CAPS.expenses, {
+    error: `At most ${String(LIST_CAPS.expenses)} expenses are allowed.`,
+  }),
   debts: z
     .array(ProfileDebtSchema)
     .max(LIST_CAPS.debts, { error: `At most ${String(LIST_CAPS.debts)} debts are allowed.` }),
-  accounts: z
-    .array(ProfileAccountSchema)
-    .max(LIST_CAPS.accounts, {
-      error: `At most ${String(LIST_CAPS.accounts)} accounts are allowed.`,
-    }),
+  accounts: z.array(ProfileAccountSchema).max(LIST_CAPS.accounts, {
+    error: `At most ${String(LIST_CAPS.accounts)} accounts are allowed.`,
+  }),
   assets: z
     .array(AssetSchema)
     .max(LIST_CAPS.assets, { error: `At most ${String(LIST_CAPS.assets)} assets are allowed.` }),
   assumptions: AssumptionsSchema,
-  scenarios: z
-    .array(ScenarioSchema)
-    .max(LIST_CAPS.scenarios, {
-      error: `At most ${String(LIST_CAPS.scenarios)} scenario is allowed.`,
-    }),
+  scenarios: z.array(ScenarioSchema).max(LIST_CAPS.scenarios, {
+    error: `At most ${String(LIST_CAPS.scenarios)} scenario is allowed.`,
+  }),
 });
 
 /** Something wrong with a profile as a whole: what, and which item. */
@@ -147,6 +142,15 @@ function findBrokenLinks(profile: ProfileFields): ProfileProblem[] {
       });
     }
   });
+
+  // Its AccountType isn't checked: a type that can't receive SpareCash means the default (EC-10).
+  const { spareCashAccountId } = profile.assumptions;
+  if (spareCashAccountId !== undefined && !idsOf(profile.accounts).has(spareCashAccountId)) {
+    problems.push({
+      message: 'Spare cash goes to an account that does not exist.',
+      path: ['assumptions', 'spareCashAccountId'],
+    });
+  }
 
   const financedDebtIds = new Set<string>();
   profile.assets.forEach(({ debtId }, index) => {

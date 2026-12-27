@@ -43,10 +43,12 @@ export function removeExpense(profile: FinancialProfile, id: string): FinancialP
   };
 }
 
-/** Removes an Account and its Changes. */
+/** Removes an Account and its Changes. SpareCash that went to it goes to the default again. */
 export function removeAccount(profile: FinancialProfile, id: string): FinancialProfile {
+  const { spareCashAccountId, ...automatic } = profile.assumptions;
   return {
     ...profile,
+    assumptions: spareCashAccountId === id ? automatic : profile.assumptions,
     accounts: profile.accounts.filter((account) => account.id !== id),
     scenarios: withoutChanges(profile.scenarios, 'contribution-amount', id),
   };

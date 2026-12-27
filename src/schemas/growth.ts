@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { AccountSchema } from '@/schemas/account';
-import { NonNegativeCentsSchema } from '@/schemas/money';
+import { CentsSchema, NonNegativeCentsSchema } from '@/schemas/money';
 import { HorizonSchema, MAX_HORIZON_PERIODS, PeriodSchema } from '@/schemas/period';
 import { BasisPointsSchema } from '@/schemas/rates';
 
@@ -12,16 +12,24 @@ import { BasisPointsSchema } from '@/schemas/rates';
  */
 
 /** An estimate range: pessimistic / median / optimistic (10th / 50th / 90th percentile). */
+const ordered = ({ p10, p50, p90 }: { p10: number; p50: number; p90: number }) =>
+  p10 <= p50 && p50 <= p90;
+const orderError = { error: 'A Band must be ordered: p10 ≤ p50 ≤ p90.' };
+
 export const BandSchema = z
   .object({
     p10: NonNegativeCentsSchema,
     p50: NonNegativeCentsSchema,
     p90: NonNegativeCentsSchema,
   })
-  .refine(({ p10, p50, p90 }) => p10 <= p50 && p50 <= p90, {
-    error: 'A Band must be ordered: p10 ≤ p50 ≤ p90.',
-  });
+  .refine(ordered, orderError);
 export type Band = z.infer<typeof BandSchema>;
+
+/** A Band whose values may be negative, such as Net worth. */
+export const SignedBandSchema = z
+  .object({ p10: CentsSchema, p50: CentsSchema, p90: CentsSchema })
+  .refine(ordered, orderError);
+export type SignedBand = z.infer<typeof SignedBandSchema>;
 
 /** A yearly Assumption of 0%–20%. Higher values are likely typos. */
 const YearlyAssumptionBpsSchema = BasisPointsSchema.max(2_000, {
@@ -66,6 +74,12 @@ export const AccountGrowthInputSchema = z
   );
 export type AccountGrowthInput = z.infer<typeof AccountGrowthInputSchema>;
 
+/** The same seed gives the same MarketPaths: any unsigned 32-bit integer. */
+export const SeedSchema = z
+  .int({ error: 'Seed must be a whole number.' })
+  .min(0, { error: 'Seed must be zero or more.' })
+  .max(4_294_967_295, { error: 'Seed must be 4,294,967,295 or less.' });
+
 /** Everything `simulateGrowth` needs besides the HistoricalReturns. */
 export const GrowthSimulationInputSchema = z.object({
   accounts: z
@@ -74,11 +88,7 @@ export const GrowthSimulationInputSchema = z.object({
     .max(20, { error: 'At most 20 accounts are allowed.' }),
   horizonPeriods: HorizonSchema,
   assumptions: GrowthAssumptionsSchema,
-  /** The same seed gives the same MarketPaths: any unsigned 32-bit integer. */
-  seed: z
-    .int({ error: 'Seed must be a whole number.' })
-    .min(0, { error: 'Seed must be zero or more.' })
-    .max(4_294_967_295, { error: 'Seed must be 4,294,967,295 or less.' }),
+  seed: SeedSchema,
 });
 export type GrowthSimulationInput = z.infer<typeof GrowthSimulationInputSchema>;
 

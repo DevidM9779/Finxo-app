@@ -306,3 +306,33 @@ describe('FinancialProfileSchema: property', () => {
     );
   });
 });
+
+describe('spareCashAccountId (spec 007, AC-26, AC-28)', () => {
+  const withChoice = (spareCashAccountId: string) => ({
+    ...rawSampleProfile,
+    assumptions: { ...rawSampleProfile.assumptions, spareCashAccountId },
+  });
+
+  it('stays missing in a profile without it, which parses unchanged (AC-28)', () => {
+    const parsed = FinancialProfileSchema.parse(rawSampleProfile);
+    expect(parsed).toEqual(rawSampleProfile);
+    expect(parsed.assumptions).not.toHaveProperty('spareCashAccountId');
+  });
+
+  it.each([sampleIds.account401k, sampleIds.hsa, sampleIds.rothIra])(
+    'accepts an existing Account of any type (%s)',
+    (id) => {
+      expect(FinancialProfileSchema.parse(withChoice(id)).assumptions.spareCashAccountId).toBe(id);
+    },
+  );
+
+  it('refuses an Account that does not exist (EC-11)', () => {
+    const result = FinancialProfileSchema.safeParse(withChoice(testId(99)));
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        message: 'Spare cash goes to an account that does not exist.',
+        path: ['assumptions', 'spareCashAccountId'],
+      }),
+    ]);
+  });
+});

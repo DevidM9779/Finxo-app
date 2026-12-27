@@ -72,3 +72,54 @@ describe('removalEffects (AC-16)', () => {
     expect(removalEffects(couple, 'earners', sampleIds.you, 'move')).toEqual([STATUS_LINE]);
   });
 });
+
+describe('removalEffects and the SpareCashAccount (spec 007, AC-27)', () => {
+  const account = (n: number, type: 'savings' | 'brokerage', name: string) => ({
+    id: testId(n),
+    name,
+    type,
+    balance: 0,
+    monthlyContribution: 0,
+    allocation: { stocksBps: 0, bondsBps: 0, cashBps: 10_000 },
+  });
+  const profile = (spareCashAccountId?: string) =>
+    FinancialProfileSchema.parse({
+      ...sampleProfile,
+      accounts: [
+        account(60, 'savings', 'Emergency fund'),
+        account(61, 'savings', 'Holiday fund'),
+        account(62, 'brokerage', 'Brokerage'),
+      ],
+      assumptions: {
+        ...sampleProfile.assumptions,
+        ...(spareCashAccountId !== undefined && { spareCashAccountId }),
+      },
+      scenarios: [],
+    });
+
+  it('names the Account that SpareCash goes to next', () => {
+    expect(removalEffects(profile(), 'accounts', testId(60))).toEqual([
+      'Spare cash in your projection then goes to Holiday fund.',
+    ]);
+    expect(removalEffects(profile(testId(62)), 'accounts', testId(62))).toEqual([
+      'Spare cash in your projection then goes to Emergency fund.',
+    ]);
+  });
+
+  it('names the simulated pot when no savings Account is left', () => {
+    const onlyOne = FinancialProfileSchema.parse({
+      ...profile(),
+      accounts: [account(62, 'brokerage', 'Brokerage')],
+      assumptions: { ...sampleProfile.assumptions, spareCashAccountId: testId(62) },
+    });
+    expect(removalEffects(onlyOne, 'accounts', testId(62))).toEqual([
+      'Spare cash in your projection then goes to Cash savings (simulated).',
+    ]);
+  });
+
+  it('says nothing about other Accounts', () => {
+    expect(removalEffects(profile(), 'accounts', testId(61))).toEqual([]);
+    expect(removalEffects(profile(), 'accounts', testId(62))).toEqual([]);
+    expect(removalEffects(profile(testId(62)), 'accounts', testId(60))).toEqual([]);
+  });
+});

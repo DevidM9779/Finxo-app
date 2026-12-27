@@ -263,6 +263,33 @@ describe('readBackup refuses bad files (AC-22)', () => {
   });
 });
 
+describe('a version 2 Backup and spareCashAccountId (spec 007, AC-28)', () => {
+  it('is read as before without the field', async () => {
+    const result = await readJson({ ...envelope, schemaVersion: 2 });
+    expect(result).toEqual({
+      ok: true,
+      profile: sampleProfile,
+      exportedAt: envelope.exportedAt,
+      adjustments: [],
+    });
+    expect(result.ok && result.profile.assumptions).not.toHaveProperty('spareCashAccountId');
+  });
+
+  it('keeps the field through a round trip', async () => {
+    const profile = FinancialProfileSchema.parse({
+      ...sampleProfile,
+      assumptions: {
+        ...sampleProfile.assumptions,
+        spareCashAccountId: sampleProfile.accounts[0]?.id,
+      },
+    });
+    await expect(readBackup(fileOf(createBackup(profile, exportedAt)))).resolves.toMatchObject({
+      ok: true,
+      profile: { assumptions: { spareCashAccountId: sampleProfile.accounts[0]?.id } },
+    });
+  });
+});
+
 describe('readBackup changes as little as possible', () => {
   it.each([100, 1_000])('keeps %i runs (EC-21)', async (runs) => {
     const value = withRuns(runs);

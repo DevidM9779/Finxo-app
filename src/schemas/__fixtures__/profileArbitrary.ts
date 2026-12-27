@@ -191,6 +191,7 @@ export function profileArbitrary({ maxRuns = 10_000 } = {}): fc.Arbitrary<Financ
         { maxLength: 4 },
       ),
       assumptions: arbitraryAssumptions(maxRuns),
+      spareCashIndex: fc.option(fc.nat({ max: 100 }), { nil: undefined }),
       scenario: fc.option(
         fc.record({ name: arbitraryName, changes: fc.array(arbitraryChange, { maxLength: 8 }) }),
         { nil: undefined },
@@ -263,6 +264,11 @@ export function profileArbitrary({ maxRuns = 10_000 } = {}): fc.Arbitrary<Financ
         }),
       }));
 
+      const spareCashAccount =
+        parts.spareCashIndex === undefined
+          ? undefined
+          : accounts[parts.spareCashIndex % accounts.length];
+
       return {
         startMonth: `${String(parts.startYear)}-${String(parts.startMonth).padStart(2, '0')}`,
         ...(parts.age !== undefined && { birthYear: parts.startYear - parts.age }),
@@ -274,6 +280,7 @@ export function profileArbitrary({ maxRuns = 10_000 } = {}): fc.Arbitrary<Financ
         assets,
         assumptions: {
           ...parts.assumptions,
+          ...(spareCashAccount && { spareCashAccountId: spareCashAccount.id }),
           // Only this FilingStatus can have two Earners.
           ...(earners.length === 2 && { filingStatus: 'married-filing-jointly' as const }),
         },

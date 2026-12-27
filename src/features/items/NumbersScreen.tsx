@@ -57,12 +57,20 @@ function Numbers({ profile }: { profile: FinancialProfile }) {
           <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
             Your numbers
           </h2>
-          <Link
-            to="/"
-            className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
-            See your month
-          </Link>
+          <nav className="flex flex-wrap gap-x-4">
+            <Link
+              to="/"
+              className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              See your month
+            </Link>
+            <Link
+              to="/projection"
+              className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              See your future
+            </Link>
+          </nav>
         </div>
         <p className="text-sm text-muted-foreground">
           Balances from {formatMonth(profile.startMonth)}

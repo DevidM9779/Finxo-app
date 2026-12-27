@@ -25,6 +25,9 @@ export const FILING_STATUS_NAMES: Record<FilingStatus, string> = {
   'head-of-household': 'Head of household',
 };
 
+/** The cash savings pot that a Projection uses when there is no SpareCashAccount. */
+export const SIMULATED_POT_NAME = 'Cash savings (simulated)';
+
 export const ACCOUNT_TYPE_NAMES: Record<AccountType, string> = {
   '401k': '401(k)',
   'roth-401k': 'Roth 401(k)',

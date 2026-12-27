@@ -6,6 +6,7 @@ import {
   GrowthAssumptionsSchema,
   GrowthProjectionSchema,
   GrowthSimulationInputSchema,
+  SignedBandSchema,
 } from '@/schemas/growth';
 
 /** A valid 401(k) with an EmployerMatch, and the pay it is based on. */
@@ -57,6 +58,20 @@ describe('BandSchema', () => {
     ['a fractional value', 1, 2.5, 3],
   ])('rejects %s (AC-14)', (_label, p10, p50, p90) => {
     expect(BandSchema.safeParse({ p10, p50, p90 }).success).toBe(false);
+  });
+});
+
+describe('SignedBandSchema (spec 007)', () => {
+  it('accepts negative values in order', () => {
+    const band = { p10: -3, p50: 0, p90: 5 };
+    expect(SignedBandSchema.parse(band)).toEqual(band);
+  });
+
+  it.each([
+    ['the wrong order', 5, 0, -3],
+    ['a fractional value', -1.5, 0, 1],
+  ])('rejects %s', (_label, p10, p50, p90) => {
+    expect(SignedBandSchema.safeParse({ p10, p50, p90 }).success).toBe(false);
   });
 });
 

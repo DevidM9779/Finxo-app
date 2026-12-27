@@ -53,7 +53,7 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Basis points (bps)**: integer rate. 1% = 100 bps. Used for APRs, returns, inflation and tax rates in schemas.
 - **Period**: one simulated month, indexed from the start month. The engine's unit of time.
 - **Start month**: the calendar month (YYYY-MM) that the FinancialProfile's balances are from. Period 0 is this month, so a saved Change always points to the same date. It moves forward only when the user updates every balance at once.
-- **Horizon**: how many Periods a Projection covers. By default it runs to the user's target age (default 67), capped at 50 years.
+- **Horizon**: how many Periods a Projection covers. It runs to the end of the calendar year in which the user reaches the target age (default 67), capped at 50 years.
 - **Today's dollars** (real): future amounts adjusted for inflation into present purchasing power. This is the default view.
 - **Nominal**: future amounts as actual future dollars. Available as a toggle.
 
@@ -85,11 +85,11 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Account**: savings or investment account with a balance, contributions, a tax treatment (e.g. pre-tax 401(k), Roth, HSA, taxable brokerage, cash savings) and an **allocation** across asset classes (stocks / bonds / cash). It may have an **EmployerMatch**.
 - **AccountType**: the kind of an Account: `401k`, `roth-401k`, `ira`, `roth-ira`, `hsa`, `brokerage` or `savings`. In v1 it is a label for the tax treatment: growth math is the same for all of them.
 - **EmployerMatch**: a rule of 1 to 3 tiers for how much an employer adds to an Account. Each tier matches a percentage of the contributions that fall within a slice of pay, for example "50% of contributions up to 6% of pay", or "100% of the first 3% of pay, then 50% of the next 2%". It is shown as an extra inflow.
-- **ContributionGrowth**: the yearly rate at which contributions, and the pay an EmployerMatch is based on, rise in a Projection. By default it equals the inflation Assumption, so contributions keep their purchasing power.
-- **Asset**: something owned, such as a home or car, recorded at its current **market value** (not its purchase price: a car loses a large share of its value when it leaves the dealership). It may be linked to the Debt that financed it.
+- **ContributionGrowth**: the yearly rate at which contributions, and the pay an EmployerMatch is based on, rise in a Projection. By default it equals the inflation Assumption, so contributions keep their purchasing power. Take-home pay in a Projection rises at the same rate, so taxes stay the same share of pay.
+- **Asset**: something owned, such as a home or car, recorded at its current **market value** (not its purchase price: a car loses a large share of its value when it leaves the dealership). It may be linked to the Debt that financed it. In a Projection its value stays flat in Today's dollars.
 - **Equity**: Asset market value minus the remaining balance of its linked Debt. It is the part the user actually owns.
-- **Net worth**: Accounts + Assets − Debts.
-- **Assumptions**: the visible, editable inputs behind every estimate: inflation, the return dataset and its range, tax estimate parameters, target age.
+- **Net worth**: Accounts + Assets − Debts. In a Projection, an UncoveredShortfall is subtracted too.
+- **Assumptions**: the visible inputs behind every estimate: inflation, ContributionGrowth, the SpareCashAccount, the return dataset and its range, tax estimate parameters, target age.
 - **Backup**: a JSON file with a copy of the FinancialProfile, its version and its export date. It is created and read entirely on the device.
 
 **Taxes**
@@ -107,6 +107,9 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **ExtraPayment**: a Change that adds money to a Debt's principal on top of its regular payment, either `recurring` (an amount every month from one Period, optionally until another) or a one-time `lump-sum`. The regular payment stays the same, so the Debt is paid off sooner.
 - **Scenario**: a named set of Changes applied on top of the Baseline.
 - **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.
+- **SpareCash**: what is left of Take-home pay in one Period of a Projection after every Expense, Debt payment and contribution. In Period 0 it equals Unallocated minus Shortfall. When a Debt is paid off, its payment becomes part of it. It can be negative.
+- **SpareCashAccount**: the Account that receives SpareCash, and that covers it when it is negative. The user picks a `savings` or `brokerage` Account. By default it is the first `savings` Account. Without one, a Projection uses a simulated cash savings pot that starts at 0.
+- **UncoveredShortfall**: what negative SpareCash still needs once the SpareCashAccount is empty. It adds up without interest and lowers Net worth. Later SpareCash pays it back first.
 - **DebtSchedule**: the month-by-month result of paying one Debt: for each Period the interest, the principal paid (scheduled and extra), the payment and the remaining balance, plus total interest, total paid and the number of Periods to payoff.
 - **Band**: an estimate range from historical return sequences: pessimistic / median / optimistic (10th / 50th / 90th percentile). Market-dependent results are always shown as a Band, never as one number.
 - **HistoricalReturns**: the bundled dataset of yearly US returns for stocks, bonds and cash, plus consumer prices (CPI-U), 1928–2025.
@@ -190,8 +193,8 @@ Tags: **MVP** = v1 · **Later** = planned after v1 · **Maybe** = not committed.
 
 ## 7. Open questions
 
-- **Asset value over time:** should v1 model depreciation (cars) and appreciation (homes), or hold Asset values flat in today's dollars?
+- ~~**Asset value over time:** should v1 model depreciation (cars) and appreciation (homes), or hold Asset values flat in today's dollars?~~ Resolved by ADR 0023 (flat in Today's dollars in v1).
 - **Freemium:** which features are paid, and when? Are affiliate or partner offers ever allowed, given the non-advisory positioning (ADR 0009)? Before Finxo charges for anything, ask Aswath Damodaran for written confirmation that a paid product may bundle his return data: his published terms are informal (`src/data/SOURCES.md`).
 - ~~**Return dataset licensing:** confirm the licensing and attribution terms of the chosen historical dataset before bundling it (ADR 0012).~~ Resolved by ADR 0019 (Damodaran returns and BLS CPI-U, with sources and usage terms in `src/data/SOURCES.md`).
 - ~~**Tax tables:** which tax year's brackets ship in v1, and what is the policy for yearly updates (ADR 0013)?~~ Resolved by ADR 0017 (2026 tables, yearly update via a new spec).
-- **Social Security:** should retirement projections include an estimated Social Security benefit?
+- ~~**Social Security:** should retirement projections include an estimated Social Security benefit?~~ Resolved by ADR 0023 (left out of v1 and listed in the Assumptions).
