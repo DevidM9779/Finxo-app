@@ -1,6 +1,6 @@
 # 0024. Scenario and Comparison: a timeline of amounts, and the gap per simulated market
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-27
 
 ## Context
