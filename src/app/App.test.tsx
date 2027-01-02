@@ -105,6 +105,20 @@ describe('AppRoutes (AC-13)', () => {
     expect(await incomeField()).toHaveValue('');
   });
 
+  it.each([true, false])(
+    'shows "Backup and restore" at /backup, with a profile saved: %s (spec 009, AC-1, AC-3)',
+    async (isSaved) => {
+      if (isSaved) {
+        await profileRepository.save(sampleProfile);
+      }
+      openAt('/backup');
+      expect(
+        await screen.findByRole('heading', { name: 'Backup and restore' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText('Gross monthly income')).toBeNull();
+    },
+  );
+
   it('sends an unknown URL to / (EC-20)', async () => {
     await profileRepository.save(sampleProfile);
     openAt('/no/such/page');
@@ -119,6 +133,20 @@ describe('AppRoutes (AC-13)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         "The numbers saved on this device can't be read. Nothing was changed or deleted.",
       );
+    },
+  );
+
+  it.each(['/', '/start', '/numbers', '/projection', '/scenario', '/debt/x'])(
+    'offers a Restore at %s when the stored data cannot be read (spec 009, AC-2)',
+    async (path) => {
+      const user = userEvent.setup();
+      await db.profiles.put({ startMonth: 'December' }, PROFILE_KEY);
+      openAt(path);
+      await user.click(await screen.findByRole('link', { name: 'Restore a backup' }));
+      expect(
+        await screen.findByRole('heading', { name: 'Backup and restore' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: 'Restore a backup' })).toBeNull();
     },
   );
 

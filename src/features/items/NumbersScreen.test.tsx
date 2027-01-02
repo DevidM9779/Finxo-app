@@ -26,6 +26,7 @@ function renderScreen() {
         <Route path="/" element={<p>The Sankey</p>} />
         <Route path="/numbers" element={<NumbersScreen />} />
         <Route path="/start" element={<p>The start form</p>} />
+        <Route path="/backup" element={<p>The backup screen</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -218,5 +219,16 @@ describe('without a profile to show (EC-28)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       "The numbers saved on this device can't be read. Nothing was changed or deleted.",
     );
+  });
+});
+
+describe('NumbersScreen: the reminder (spec 009, AC-2)', () => {
+  it('says that the numbers are only on this device, and leads to /backup', async () => {
+    const user = await openWith(sampleProfile);
+
+    expect(screen.getByText('Your numbers are only on this device.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Keep a backup' }));
+
+    expect(screen.getByText('The backup screen')).toBeInTheDocument();
   });
 });

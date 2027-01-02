@@ -22,7 +22,9 @@ Unchanged. There is no math, so there are no golden cases and no `roundCents()`.
 
 ## Persistence (src/db)
 
-No Dexie change and no migration. `backup.ts` and `profileRepository.ts` stay as they are.
+No Dexie change and no migration. `backup.ts` stays as it is.
+
+**`profileRepository.ts`** (added during the build, approved by the user): Dexie also opens a database that a newer version of the app has upgraded, so `save()` would overwrite its data, against EC-12. `save()` now throws `NewerDatabaseError` in that case. Every write goes through it. `load()` runs the same check (added after review) and throws `StoredProfileInvalidError`, because a newer row can still pass this version's schema, which would drop the added fields.
 
 - A Restore calls `profileRepository.save(profile)`: one validated `put` that replaces the row. It doesn't read the old row first, so it also works when that row can't be read.
 - It doesn't go through `saveEdit()`. That edits an existing profile, and refuses amounts that the Sankey can't show (EC-7).
@@ -120,7 +122,7 @@ undo it.
 **Other screens**
 
 - `NumbersScreen.tsx`: the line and link of AC-2 under "Balances from …". The navigation keeps its three links.
-- `OnboardingScreen.tsx`: "Have a backup? Restore it" under the form when the status is `missing`, and `void requestPersistentStorage()` after a successful save, before `navigate('/')`.
+- `OnboardingScreen.tsx`: fields the user hasn't changed follow the stored numbers, so a form left open in another tab can't save old amounts over restored ones (AC-12, added after review); "Have a backup? Restore it" under the form when the status is `missing`, and `void requestPersistentStorage()` after a successful save, before `navigate('/')`.
 - `unreadable-profile.tsx`: the link "Restore a backup" after the sentence. An optional prop leaves it out on `/backup`.
 - `App.tsx`: the route, with `max-w-md` like "Your numbers".
 
@@ -130,6 +132,7 @@ undo it.
 | ---------------------------------------------- | ---------- | -------------------------------- | ---------- |
 | `docs/product.md`                              | Modify     | Glossary                         | No         |
 | `src/db/persistentStorage.ts`                  | Modify     | The storage status               | No         |
+| `src/db/profileRepository.ts`                  | Modify     | Don't write over newer data      | No         |
 | `src/lib/downloadFile.ts`                      | New        | Save a file from the browser     | No         |
 | `src/lib/format.ts`                            | Modify     | Export date in words             | No         |
 | `src/features/backup/*`                        | New        | The screen                       | No         |
@@ -149,6 +152,8 @@ undo it.
 ## ADR impact
 
 None.
+
+- The newer-database check in `profileRepository` needs no new ADR: it enforces EC-12 and ADR 0020's one version number, without changing a schema, a data flow or stored data.
 
 - ADR 0002 already decides on manual JSON files on the device, on persistent storage, and that the UI encourages backups.
 - ADR 0020 already decides that reading only validates, that a Restore is a separate save, and the limits.

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import { BackupScreen } from '@/features/backup/BackupScreen';
 import { DebtScreen } from '@/features/debts/DebtScreen';
 import { NumbersScreen } from '@/features/items/NumbersScreen';
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
@@ -58,6 +59,14 @@ export function AppRoutes() {
         element={
           <Page width="max-w-3xl">
             <DebtScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/backup"
+        element={
+          <Page width="max-w-md">
+            <BackupScreen />
           </Page>
         }
       />

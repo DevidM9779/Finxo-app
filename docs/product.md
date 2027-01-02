@@ -91,6 +91,7 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **Net worth**: Accounts + Assets − Debts. In a Projection, an UncoveredShortfall is subtracted too.
 - **Assumptions**: the visible inputs behind every estimate: inflation, ContributionGrowth, the SpareCashAccount, the return dataset and its range, tax estimate parameters, target age.
 - **Backup**: a JSON file with a copy of the FinancialProfile, its version and its export date. It is created and read entirely on the device.
+- **Restore**: replacing the FinancialProfile on this device with the one in a Backup, after the user confirms it. The replaced one is not kept.
 
 **Taxes**
 

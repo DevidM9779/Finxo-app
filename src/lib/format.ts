@@ -43,3 +43,12 @@ const compactUsd = new Intl.NumberFormat('en-US', {
 export function formatCompactDollars(amount: Cents): string {
   return compactUsd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
 }
+
+/** An ISO time in words, by default in the user's time zone: "December 24, 2026 at 6:30 PM". */
+export function formatDateTime(iso: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone,
+  }).format(new Date(iso));
+}

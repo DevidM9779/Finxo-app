@@ -21,3 +21,20 @@ export async function requestPersistentStorage(
     return false;
   }
 }
+
+/** Whether the browser keeps this site's data. `unsupported`: it can't be asked. */
+export type StorageStatus = 'kept' | 'not-kept' | 'unsupported';
+
+/** Only reads, so it never shows a prompt. Never throws. */
+export async function getStorageStatus(
+  storage: BrowserStorage = getBrowserStorage(),
+): Promise<StorageStatus> {
+  try {
+    if (!storage?.persisted || !storage.persist) {
+      return 'unsupported';
+    }
+    return (await storage.persisted()) ? 'kept' : 'not-kept';
+  } catch {
+    return 'unsupported';
+  }
+}

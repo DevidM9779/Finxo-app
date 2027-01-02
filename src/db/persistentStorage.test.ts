@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { requestPersistentStorage } from '@/db/persistentStorage';
+import { getStorageStatus, requestPersistentStorage } from '@/db/persistentStorage';
 
 /** A browser's storage API with fixed answers. */
 const createStorage = ({ persisted, granted }: { persisted: boolean; granted: boolean }) => ({
@@ -50,5 +50,39 @@ describe('requestPersistentStorage (AC-24)', () => {
     const storage = createStorage({ persisted: false, granted: true });
     await expect(requestPersistentStorage({ ...storage, persisted: fail })).resolves.toBe(false);
     await expect(requestPersistentStorage({ ...storage, persist: fail })).resolves.toBe(false);
+  });
+});
+
+describe('getStorageStatus (spec 009: AC-20, EC-13, EC-14)', () => {
+  it.each([
+    [true, 'kept'],
+    [false, 'not-kept'],
+  ])('reads persisted() %s as %s, without asking the browser', async (persisted, status) => {
+    const storage = createStorage({ persisted, granted: true });
+    await expect(getStorageStatus(storage)).resolves.toBe(status);
+    expect(storage.persist).not.toHaveBeenCalled();
+    expect(storage.persisted.mock.contexts).toEqual([storage]);
+  });
+
+  it("reads the browser's storage by default", async () => {
+    vi.stubGlobal('navigator', { storage: createStorage({ persisted: true, granted: false }) });
+    await expect(getStorageStatus()).resolves.toBe('kept');
+  });
+
+  it('is unsupported in a browser without the storage API', async () => {
+    vi.stubGlobal('navigator', {});
+    await expect(getStorageStatus()).resolves.toBe('unsupported');
+  });
+
+  it('is unsupported when persist or persisted is missing', async () => {
+    const { persist, persisted } = createStorage({ persisted: true, granted: true });
+    await expect(getStorageStatus({ persisted })).resolves.toBe('unsupported');
+    await expect(getStorageStatus({ persist })).resolves.toBe('unsupported');
+  });
+
+  it('is unsupported, without throwing, when persisted() fails', async () => {
+    const storage = createStorage({ persisted: false, granted: true });
+    const persisted = () => Promise.reject(new TypeError('Not allowed'));
+    await expect(getStorageStatus({ ...storage, persisted })).resolves.toBe('unsupported');
   });
 });

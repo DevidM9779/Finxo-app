@@ -81,6 +81,15 @@ function Numbers({ profile }: { profile: FinancialProfile }) {
         <p className="text-sm text-muted-foreground">
           Balances from {formatMonth(profile.startMonth)}
         </p>
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          <span>Your numbers are only on this device.</span>
+          <Link
+            to="/backup"
+            className="inline-flex min-h-11 items-center rounded-md font-medium text-foreground underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            Keep a backup
+          </Link>
+        </p>
       </div>
       <StaleBalances
         startMonth={profile.startMonth}

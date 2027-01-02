@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
+import { requestPersistentStorage } from '@/db/persistentStorage';
 import { profileRepository } from '@/db/profileRepository';
 import { centsToDollarString } from '@/engine/money';
 import {
@@ -26,9 +27,9 @@ export function OnboardingScreen() {
     case 'invalid':
       return <UnreadableProfile />;
     case 'missing':
-      return <ProfileForm initialAnswers={null} />;
+      return <ProfileForm storedAnswers={null} offersRestore />;
     case 'ready':
-      return <ProfileForm initialAnswers={quickStartAnswers(stored.profile)} />;
+      return <ProfileForm storedAnswers={quickStartAnswers(stored.profile)} />;
   }
 }
 
@@ -39,7 +40,14 @@ function toFormValues(answers: QuickStart | null): OnboardingFormValues {
   };
 }
 
-function ProfileForm({ initialAnswers }: { initialAnswers: QuickStart | null }) {
+function ProfileForm({
+  storedAnswers,
+  offersRestore = false,
+}: {
+  storedAnswers: QuickStart | null;
+  /** Only for a new user: a stored profile would be replaced. */
+  offersRestore?: boolean;
+}) {
   const titleId = useId();
   const navigate = useNavigate();
   const [status, setStatus] = useState('');
@@ -49,7 +57,11 @@ function ProfileForm({ initialAnswers }: { initialAnswers: QuickStart | null }) 
     formState: { errors, isSubmitting },
   } = useForm<OnboardingFormValues, unknown, QuickStart>({
     resolver: zodResolver(OnboardingFormSchema),
-    defaultValues: toFormValues(initialAnswers),
+    defaultValues: toFormValues(storedAnswers),
+    // The stored numbers can change in another tab, for example through a Restore (spec 009,
+    // AC-12). Fields the user hasn't changed follow, so that saving can't bring old amounts back.
+    values: toFormValues(storedAnswers),
+    resetOptions: { keepDirtyValues: true },
   });
 
   const onSubmit = async (answers: QuickStart) => {
@@ -65,6 +77,8 @@ function ProfileForm({ initialAnswers }: { initialAnswers: QuickStart | null }) 
       setStatus('Could not save. Please try again.');
       return;
     }
+    // Not awaited: some browsers ask the user, and that must not hold up the Sankey.
+    void requestPersistentStorage();
     await navigate('/');
   };
 
@@ -103,6 +117,17 @@ function ProfileForm({ initialAnswers }: { initialAnswers: QuickStart | null }) 
       <p role="status" className="min-h-5 text-sm text-muted-foreground">
         {status}
       </p>
+      {offersRestore ? (
+        <p className="flex flex-wrap items-center justify-center gap-x-2 text-sm">
+          <span>Have a backup?</span>
+          <Link
+            to="/backup"
+            className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            Restore it
+          </Link>
+        </p>
+      ) : null}
     </form>
   );
 }

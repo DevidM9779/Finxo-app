@@ -1,8 +1,10 @@
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createFinxoDb, PROFILE_KEY, type FinxoDb } from '@/db/database';
+import { createFinxoDb, PROFILE_KEY, PROFILE_SCHEMA_VERSION, type FinxoDb } from '@/db/database';
 import {
   createProfileRepository,
+  NewerDatabaseError,
   StoredProfileInvalidError,
   type ProfileRepository,
 } from '@/db/profileRepository';
@@ -127,5 +129,38 @@ describe('profileRepository.update (AC-16)', () => {
     const saved = await repository.load();
     expect(saved?.expenses).toHaveLength(profile.expenses.length + 20);
     expect(saved?.expenses).toEqual(expect.arrayContaining([...profile.expenses, ...added]));
+  });
+});
+
+describe('a database that a newer version of the app has upgraded (spec 009: EC-12)', () => {
+  /** Something this version of the app can't read. */
+  const newerRow = { shape: 'newer' };
+
+  async function upgradeElsewhere(row: object = newerRow) {
+    await repository.save(profile);
+    db.close({ disableAutoOpen: false });
+    const newer = new Dexie(db.name);
+    newer.version(PROFILE_SCHEMA_VERSION + 1).stores({ profiles: '' });
+    await newer.open();
+    await newer.table('profiles').put(row, PROFILE_KEY);
+    newer.close();
+  }
+
+  it('refuses to save over its data', async () => {
+    await upgradeElsewhere();
+
+    await expect(repository.save(profile)).rejects.toBeInstanceOf(NewerDatabaseError);
+    await expect(db.profiles.get(PROFILE_KEY)).resolves.toEqual(newerRow);
+  });
+
+  it.each([
+    ['this version cannot read', newerRow],
+    // A newer version may only add fields, which this version's schema would drop.
+    ['still passes the current schema', { ...profile, addedLater: true }],
+  ])('reads it as invalid when the row %s', async (_, row) => {
+    await upgradeElsewhere(row);
+
+    await expect(repository.load()).rejects.toBeInstanceOf(StoredProfileInvalidError);
+    await expect(db.profiles.get(PROFILE_KEY)).resolves.toEqual(row);
   });
 });
