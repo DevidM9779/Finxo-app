@@ -1,13 +1,15 @@
 import { Link } from 'react-router';
 
 import type { OpenSheet } from '@/features/items/itemsStore';
+import { LINK_CLASS } from '@/features/projections/styles';
 import { AmountsForm } from '@/features/sankey/AmountsForm';
 import { editableAmounts } from '@/features/sankey/editableAmounts';
 import { nodeBreakdown, type BreakdownRow } from '@/features/sankey/nodeBreakdown';
-import { nodeItems } from '@/features/sankey/nodeItems';
+import { changeForm, nodeItems } from '@/features/sankey/nodeItems';
 import { nodeName } from '@/features/sankey/nodeNames';
 import { TaxForm } from '@/features/sankey/TaxForm';
 import { minimumPaymentNote, nodeTip } from '@/features/sankey/tips';
+import type { OpenChangeForm } from '@/features/scenarios/scenarioStore';
 import { formatCents } from '@/lib/format';
 import type { FlowGraph, FlowNode } from '@/schemas/flowGraph';
 import type { FinancialProfile } from '@/schemas/profile';
@@ -22,6 +24,7 @@ export function NodeSheet({
   onClose,
   onSaved,
   onOpenItem,
+  onTryChange,
 }: {
   node: FlowNode;
   graph: FlowGraph;
@@ -30,10 +33,13 @@ export function NodeSheet({
   onSaved: () => void;
   /** Opens an item form in place of this sheet. */
   onOpenItem: (sheet: OpenSheet) => void;
+  /** Opens the form of a Change in place of this sheet. */
+  onTryChange: (form: OpenChangeForm) => void;
 }) {
   const note = minimumPaymentNote(node, profile);
   const fields = editableAmounts(node, profile);
   const { shortcuts, limit } = nodeItems(node, profile);
+  const change = changeForm(node, profile);
   return (
     <Sheet title={nodeName(node, profile)} onClose={onClose}>
       <p>
@@ -81,6 +87,21 @@ export function NodeSheet({
         </div>
       ) : null}
       {limit ? <p className="text-sm text-muted-foreground">{limit}</p> : null}
+      {change ? (
+        <Button
+          variant="secondary"
+          onClick={() => {
+            onTryChange(change);
+          }}
+        >
+          Try a change
+        </Button>
+      ) : null}
+      {node.kind === 'debt' ? (
+        <Link to={`/debt/${node.debtId}`} className={`${LINK_CLASS} self-start`}>
+          What this debt costs
+        </Link>
+      ) : null}
       {node.kind === 'unallocated' || node.kind === 'shortfall' ? (
         <Link
           to="/numbers"

@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 
 import { growthDatasets } from '@/engine/__fixtures__/growth';
 import { projectionGoldenCases } from '@/engine/__fixtures__/projections';
+import { scenarioGoldenCases } from '@/engine/__fixtures__/scenarios';
+import { nearestRankBand } from '@/engine/growth/percentile';
 import { simulateAccounts } from '@/engine/growth/simulateAccounts';
 import { simulateGrowth } from '@/engine/growth/simulateGrowth';
 import { simulateDebt } from '@/engine/loans/simulateDebt';
@@ -188,5 +190,89 @@ describe('simulateAccounts with a cash flow', () => {
     expect(() => simulateAccounts(oneStockAccount(0, 3), zeroReturns, flowOf([0]))).toThrow(
       RangeError,
     );
+  });
+});
+
+describe('simulateAccounts with contributions that change', () => {
+  it('grows the brokerage and Roth IRA of golden C3', () => {
+    const golden = scenarioGoldenCases.find(({ id }) => id === 'C3');
+    if (!golden?.spare) {
+      throw new Error('C3 lists its SpareCash');
+    }
+    const profile = FinancialProfileSchema.parse(golden.profile);
+    const { horizonPeriods, seed, segments, spare, rows } = golden;
+    const input = toGrowthInput(profile, { horizonPeriods, seed });
+    if (!input) {
+      throw new Error('C3 has Accounts');
+    }
+    const contributions = profile.accounts.map((_, account) =>
+      Array.from({ length: horizonPeriods }, (_, period) =>
+        cents(
+          segments.findLast(({ fromPeriod }) => fromPeriod <= period)?.contributions[account] ??
+            Number.NaN,
+        ),
+      ),
+    );
+
+    const { projection, netRuns } = simulateAccounts(
+      input,
+      varying,
+      { accountIndex: 1, amounts: spare.map(cents) },
+      contributions,
+    );
+
+    expect(netRuns).toHaveLength(horizonPeriods);
+    for (const { period, scenario } of rows) {
+      for (const [view, expected] of [
+        ['nominal', scenario.nominal],
+        ['todaysDollars', scenario.today],
+      ] as const) {
+        for (const account of [1, 2]) {
+          const balance = projection.accounts[account]?.[view][period]?.balance;
+          expect([balance?.p10, balance?.p50, balance?.p90]).toEqual(expected.per[account]);
+        }
+      }
+    }
+  });
+
+  it('changes nothing when every amount is the monthlyContribution, and keeps every run', () => {
+    fc.assert(
+      fc.property(arbitraryInput, (input) => {
+        const repeated = input.accounts.map(({ account }) =>
+          Array.from({ length: input.horizonPeriods }, () => account.monthlyContribution),
+        );
+        const plain = simulateAccounts(input, varying);
+        const result = simulateAccounts(input, varying, undefined, repeated);
+        expect(result).toEqual(plain);
+        expect(result.netRuns.map(nearestRankBand)).toEqual(result.net);
+      }),
+      { numRuns: 30 },
+    );
+  });
+
+  it('matches the new contribution', () => {
+    const input: GrowthSimulationInput = {
+      accounts: [
+        {
+          account: {
+            type: '401k',
+            balance: cents(0),
+            monthlyContribution: cents(0),
+            allocation: allCash,
+            employerMatch: { tiers: [{ matchRateBps: 5_000, payShareBps: 600 }] },
+          },
+          grossMonthlyIncome: cents(800_000),
+        },
+      ],
+      horizonPeriods: 2,
+      assumptions: { inflationBps: 0, runs: 100, blockYears: 5 },
+      seed: 1,
+    };
+    const { projection } = simulateAccounts(input, zeroReturns, undefined, [
+      [cents(0), cents(10_000)],
+    ]);
+    expect(
+      projection.total.nominal.map(({ cumulativeEmployerMatch }) => cumulativeEmployerMatch),
+    ).toEqual([0, 5_000]);
   });
 });

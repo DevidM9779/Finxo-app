@@ -34,7 +34,7 @@ export const ProjectionRowSchema = z.object({
 export type ProjectionRow = z.infer<typeof ProjectionRowSchema>;
 
 /** The same values in both views: Today's dollars (the default view) and Nominal. */
-function inBothViews<Schema extends z.ZodType>(schema: Schema) {
+export function inBothViews<Schema extends z.ZodType>(schema: Schema) {
   return z.object({ todaysDollars: schema, nominal: schema });
 }
 

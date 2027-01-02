@@ -19,6 +19,18 @@ export function formatWholeDollars(amount: Cents): string {
   return wholeUsd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
 }
 
+const signedWholeUsd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  maximumFractionDigits: 0,
+  signDisplay: 'exceptZero',
+});
+
+/** A difference between two projected amounts: "+$149,146", "-$5,000" or "$0". */
+export function formatSignedWholeDollars(amount: Cents): string {
+  return signedWholeUsd.format(centsToDollarString(amount) as Intl.StringNumericLiteral);
+}
+
 const compactUsd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',

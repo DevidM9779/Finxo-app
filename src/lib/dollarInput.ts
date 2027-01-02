@@ -15,3 +15,12 @@ export const dollarInput = z.string().transform((value, ctx) => {
   }
   return amount;
 });
+
+const ABOVE_ZERO = 'Enter an amount above $0.';
+
+/** A dollar amount that must be more than 0 (spec 008, EC-2). */
+export const positiveDollarInput = z
+  .string()
+  .refine((value) => value.trim() !== '', { error: ABOVE_ZERO, abort: true })
+  .pipe(dollarInput)
+  .refine((amount) => amount > 0, { error: ABOVE_ZERO });

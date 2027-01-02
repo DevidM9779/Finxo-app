@@ -78,6 +78,9 @@ function Future({ profile }: { profile: FinancialProfile }) {
           <Link to="/numbers" className={LINK_CLASS}>
             Your numbers
           </Link>
+          <Link to="/scenario" className={LINK_CLASS}>
+            Try changes
+          </Link>
         </nav>
         <p className="text-sm text-muted-foreground">
           An estimate, not a promise. It is based on {count.format(assumptions.runs)} simulated

@@ -1,6 +1,9 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { profileRepository } from '@/db/profileRepository';
+import { AccountForm } from '@/features/items/AccountForm';
 import {
   choice,
   field,
@@ -374,4 +377,95 @@ it('saves only one Account after two quick taps on Save (EC-11)', async () => {
     expect(onSaved).toHaveBeenCalledTimes(2);
   });
   expect((await storedProfile()).accounts).toHaveLength(1);
+});
+
+describe('the Account form of a Scenario (AC-16)', () => {
+  async function openForScenario(profile: FinancialProfile = starterProfile) {
+    await profileRepository.save(profile);
+    const onSaved = vi.fn<() => void>();
+    render(
+      <AccountForm forScenario profile={profile} onClose={() => undefined} onSaved={onSaved} />,
+    );
+    return { user: userEvent.setup(), onSaved };
+  }
+
+  it('asks for no balance', async () => {
+    const { user } = await openForScenario();
+    expect(screen.getByRole('dialog')).toHaveAccessibleName('Add an account');
+    await user.selectOptions(select('Type'), 'Roth IRA');
+    expect(screen.queryByRole('textbox', { name: /Balance/ })).toBeNull();
+    expect(group('How is it invested now?')).not.toBeNull();
+    expect(
+      screen.getByText(
+        'It is also added to Your numbers with a balance of $0.00, so your future without changes stays the same.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('counts a savings Account as all cash, without asking (EC-17)', async () => {
+    const { user, onSaved } = await openForScenario();
+    await user.selectOptions(select('Type'), 'Savings');
+    expect(group('How is it invested now?')).toBeNull();
+    expect(
+      screen.getByText('Counted as all cash. You can change that in Your numbers.'),
+    ).toBeVisible();
+    await fill(user, 'Monthly contribution', '100');
+    const profile = await saveAndLoad(user, onSaved);
+    expect(profile.accounts).toMatchObject([
+      {
+        type: 'savings',
+        balance: 0,
+        monthlyContribution: 0,
+        allocation: { stocksBps: 0, bondsBps: 0, cashBps: 10_000 },
+      },
+    ]);
+  });
+
+  it('saves a 401(k) with its EmployerMatch as one Account and one Change', async () => {
+    const { user, onSaved } = await openForScenario();
+    await user.selectOptions(select('Type'), '401(k)');
+    await fill(user, 'Monthly contribution', '300');
+    await user.click(choice('Mostly stocks'));
+    await user.click(choice('My employer adds money'));
+    await fill(user, 'Tier 1 match rate', '50');
+    await fill(user, 'Tier 1 share of pay', '6');
+    const profile = await saveAndLoad(user, onSaved);
+
+    expect(profile.accounts).toMatchObject([
+      { type: '401k', balance: 0, monthlyContribution: 0, earnerId: starterIds.you },
+    ]);
+    expect(profile.accounts[0]?.employerMatch?.tiers).toHaveLength(1);
+    expect(profile.scenarios[0]?.changes).toEqual([
+      expect.objectContaining({
+        kind: 'contribution-amount',
+        accountId: profile.accounts[0]?.id,
+        fromPeriod: 0,
+        monthlyContribution: 30_000,
+      }),
+    ]);
+  });
+
+  it.each(['0', ''])('refuses a contribution of "%s" (EC-2)', async (typed) => {
+    const { user, onSaved } = await openForScenario();
+    await user.selectOptions(select('Type'), 'Savings');
+    await fill(user, 'Monthly contribution', typed);
+    await tapSave(user);
+    expect(await screen.findByText('Enter an amount above $0.')).toBeVisible();
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+
+  it('refuses a contribution above gross pay, with the message at the amount (AC-9)', async () => {
+    const { user, onSaved } = await openForScenario();
+    await user.selectOptions(select('Type'), '401(k)');
+    await fill(user, 'Monthly contribution', '6000');
+    await user.click(choice('Mostly stocks'));
+    await tapSave(user);
+    const message = await screen.findByText(/^That is more than gross pay allows:/);
+    expect(field('Monthly contribution')).toHaveAccessibleDescription(
+      new RegExp('That is more than gross pay allows:'),
+    );
+    expect(message).toBeVisible();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(await storedProfile()).toEqual(starterProfile);
+  });
 });

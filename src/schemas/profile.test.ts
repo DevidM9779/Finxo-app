@@ -336,3 +336,27 @@ describe('spareCashAccountId (spec 007, AC-26, AC-28)', () => {
     ]);
   });
 });
+
+describe('the gross pay rule and Scenarios (spec 008, AC-10)', () => {
+  it('accepts a profile whose Scenario breaks it', () => {
+    const over = {
+      ...rawSampleProfile,
+      scenarios: [
+        {
+          id: sampleIds.scenario,
+          name: 'My scenario',
+          changes: [
+            {
+              id: sampleIds.contributionChange,
+              kind: 'contribution-amount',
+              accountId: sampleIds.account401k,
+              fromPeriod: 0,
+              monthlyContribution: 100_000_000,
+            },
+          ],
+        },
+      ],
+    };
+    expect(FinancialProfileSchema.safeParse(over).success).toBe(true);
+  });
+});

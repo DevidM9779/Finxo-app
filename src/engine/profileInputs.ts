@@ -1,5 +1,5 @@
 import { addCents, cents, type Cents } from '@/engine/money';
-import type { Debt, DebtSimulationInput } from '@/schemas/debt';
+import type { Debt, DebtSimulationInput, ExtraPayment } from '@/schemas/debt';
 import type { GrowthSimulationInput } from '@/schemas/growth';
 import type { FinancialProfile } from '@/schemas/profile';
 import { preTaxKind, type ProfileDebt, type ProfileEarner } from '@/schemas/profileItems';
@@ -7,7 +7,7 @@ import type { PreTaxDeductions, TaxInput } from '@/schemas/tax';
 
 /**
  * Turns a FinancialProfile into the inputs of the tax, growth and debt engines (spec 004, ADR 0020),
- * for the Baseline: a Scenario's Changes are not applied here.
+ * with the profile's own amounts: a Scenario applies its Changes first (`scenario/timeline`).
  *
  * Pure: the profile must already be parsed by `FinancialProfileSchema`, and it is never changed.
  * Amounts are copied or added, never rounded.
@@ -99,7 +99,11 @@ function toDebt(debt: ProfileDebt): Debt {
   }
 }
 
-/** The debt engine's input for one Debt, with no ExtraPayments. */
-export function toDebtInput(debt: ProfileDebt, horizonPeriods: number): DebtSimulationInput {
-  return { debt: toDebt(debt), extraPayments: [], horizonPeriods };
+/** The debt engine's input for one Debt, with a Scenario's ExtraPayments on it, if any. */
+export function toDebtInput(
+  debt: ProfileDebt,
+  horizonPeriods: number,
+  extraPayments: readonly ExtraPayment[] = [],
+): DebtSimulationInput {
+  return { debt: toDebt(debt), extraPayments: [...extraPayments], horizonPeriods };
 }

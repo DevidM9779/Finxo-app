@@ -103,7 +103,7 @@ These names are used in code (schemas, engine, components) and, where user-facin
 **Simulation**
 
 - **Baseline**: the FinancialProfile projected forward with no changes. It answers "what happens if nothing changes".
-- **Change**: one user edit applied from a given Period. In v1 there are three kinds: `extra-payment` (an ExtraPayment on a Debt), `expense-amount` (a new monthly amount for an Expense) and `contribution-amount` (a new monthly contribution for an Account). Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise the 401(k) contribution to $650/month".
+- **Change**: one user edit applied from a given Period. In v1 there are three kinds: `extra-payment` (an ExtraPayment on a Debt), `expense-amount` (a new monthly amount for an Expense) and `contribution-amount` (a new monthly contribution for an Account). Examples: "+$200/month extra on the mortgage", "cut dining out by $150/month", "raise the 401(k) contribution to $650/month". A new amount is in the Start month's dollars and rises over time like the amount it replaces. An ExtraPayment stays fixed in Nominal. A new Account in a Scenario is an Account with a balance and contribution of 0 in the FinancialProfile, plus a `contribution-amount` Change.
 - **ExtraPayment**: a Change that adds money to a Debt's principal on top of its regular payment, either `recurring` (an amount every month from one Period, optionally until another) or a one-time `lump-sum`. The regular payment stays the same, so the Debt is paid off sooner.
 - **Scenario**: a named set of Changes applied on top of the Baseline.
 - **Projection**: the month-by-month result of simulating the Baseline or a Scenario: balances, Equity, Net worth, cumulative interest paid and contributions, as Bands wherever market returns are involved.
@@ -115,7 +115,10 @@ These names are used in code (schemas, engine, components) and, where user-facin
 - **HistoricalReturns**: the bundled dataset of yearly US returns for stocks, bonds and cash, plus consumer prices (CPI-U), 1928–2025.
 - **MarketPath**: one simulated market history: a 50-year sequence of HistoricalReturns years, sampled in blocks of consecutive years. In one run, every Account follows the same MarketPath.
 - **GrowthProjection**: the month-by-month result of growing a set of Accounts: for each Period, a Band of balances per Account and for the total, plus cumulative contributions and EmployerMatch, in Today's dollars and Nominal.
-- **Comparison**: the difference between a Scenario's Projection and the Baseline's (e.g. "interest saved", "debt-free 6 years sooner", Net worth gap at target age).
+- **Comparison**: the difference between a Scenario's Projection and the Baseline's, both simulated in the same MarketPaths (e.g. "interest saved", "debt-free 6 years sooner", the NetWorthGap at target age).
+- **NetWorthGap**: in a Comparison, the Scenario's Net worth minus the Baseline's in the same MarketPath, as a Band over all MarketPaths. It isn't the difference between the two Net worth Bands.
+- **MonthlyEffect**: how much a Scenario changes what is left over each month once every Change has started, in the Start month's dollars. One-time ExtraPayments don't count.
+- **DebtInsight**: the DebtSchedules of one Debt next to each other: its regular payment, the same with ExtraPayments and, for a `revolving` Debt, the MinimumPayment only.
 
 **Education**
 

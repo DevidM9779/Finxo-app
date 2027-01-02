@@ -182,24 +182,32 @@ function findBrokenLinks(profile: ProfileFields): ProfileProblem[] {
 }
 
 /**
- * The PreTaxDeductions derived for each Earner can't be more than their gross pay (AC-8), as in the
- * tax engine's `EarnerSchema`. The sum is a plain number: `addCents` throws outside the safe range,
- * and validating a profile must never throw (EC-2).
+ * The Earners whose PreTaxDeductions, derived from the Accounts, are more than their gross pay, with
+ * that sum (AC-8), as in the tax engine's `EarnerSchema`. The one place this rule lives: the schema
+ * and the Scenario check of the engine both use it. The sum is a plain number: `addCents` throws
+ * outside the safe range, and validating a profile must never throw (EC-2).
  */
-function findExcessDeductions({ earners, accounts }: ProfileFields): ProfileProblem[] {
+export function excessDeductions({
+  earners,
+  accounts,
+}: Pick<ProfileFields, 'earners' | 'accounts'>): {
+  earnerId: string;
+  index: number;
+  deductions: number;
+}[] {
   return earners.flatMap(({ id, grossMonthlyIncome, benefitPremiums }, index) => {
     const deductions = accounts
       .filter((account) => account.earnerId === id && preTaxKind(account) !== null)
       .reduce<number>((sum, { monthlyContribution }) => sum + monthlyContribution, benefitPremiums);
-    return deductions > grossMonthlyIncome
-      ? [
-          {
-            message: 'Pre-tax deductions cannot be more than gross pay.',
-            path: ['earners', index],
-          },
-        ]
-      : [];
+    return deductions > grossMonthlyIncome ? [{ earnerId: id, index, deductions }] : [];
   });
+}
+
+function findExcessDeductions(profile: ProfileFields): ProfileProblem[] {
+  return excessDeductions(profile).map(({ index }) => ({
+    message: 'Pre-tax deductions cannot be more than gross pay.',
+    path: ['earners', index],
+  }));
 }
 
 /** Rules about the people in the household (EC-5, EC-6). */

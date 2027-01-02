@@ -19,6 +19,7 @@ export function ItemFormFrame({
   onSubmit,
   onClose,
   removal,
+  onRemoveNow,
   balancesFrom,
   children,
 }: {
@@ -31,8 +32,10 @@ export function ItemFormFrame({
   onClose: () => void;
   /** Missing when there is nothing to remove, or when it can't be removed (AC-15). */
   removal?: Removal | undefined;
+  /** Removes at once, without a question: a Change (spec 008, AC-15). */
+  onRemoveNow?: (() => void) | undefined;
   /** The Start month, in a form with a balance. It says so when that month is over (AC-23). */
-  balancesFrom?: string;
+  balancesFrom?: string | undefined;
   children: ReactNode;
 }) {
   const [isRemoving, setIsRemoving] = useState(false);
@@ -75,6 +78,11 @@ export function ItemFormFrame({
         <Button type="submit" disabled={isSubmitting} className="w-full">
           {saveLabel}
         </Button>
+        {onRemoveNow ? (
+          <Button variant="secondary" className="w-full" onClick={onRemoveNow}>
+            Remove
+          </Button>
+        ) : null}
         {removal ? (
           <Button
             ref={removeButton}

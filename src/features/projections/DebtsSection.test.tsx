@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import type { DollarView } from '@/features/projections/chartPoints';
@@ -12,7 +13,11 @@ const show = (view: DollarView, profile: FinancialProfile = sampleProfile) => {
   if (!result.ok) {
     throw new Error(result.reason);
   }
-  return render(<DebtsSection projection={result.projection} profile={profile} view={view} />);
+  return render(
+    <MemoryRouter>
+      <DebtsSection projection={result.projection} profile={profile} view={view} />
+    </MemoryRouter>,
+  );
 };
 
 const itemTexts = () => screen.getAllByRole('listitem').map((item) => item.textContent);
@@ -22,8 +27,8 @@ describe('DebtsSection (AC-20)', () => {
     show('todaysDollars');
     expect(screen.getByRole('heading', { name: 'Debts' })).toBeInTheDocument();
     expect(itemTexts()).toEqual([
-      'Home loanPaid off in November 2056 · Estimated interest until then: $169,498That is after the year you turn 67.',
-      'Credit cardPaid off in May 2046 · Estimated interest until then: $7,499',
+      'Home loanPaid off in November 2056 · Estimated interest until then: $169,498That is after the year you turn 67.What this debt costs',
+      'Credit cardPaid off in May 2046 · Estimated interest until then: $7,499What this debt costs',
     ]);
     expect(screen.getByText('All debts paid off in November 2056')).toBeInTheDocument();
     expect(
@@ -68,5 +73,16 @@ describe('DebtsSection (AC-20)', () => {
       scenarios: [],
     });
     expect(container).toBeEmptyDOMElement();
+  });
+});
+
+describe('DebtsSection (spec 008, AC-30)', () => {
+  it('links each Debt to what it costs', () => {
+    show('todaysDollars');
+    const links = screen.getAllByRole('link', { name: 'What this debt costs' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(
+      sampleProfile.debts.map(({ id }) => `/debt/${id}`),
+    );
+    expect(links[0]).toHaveClass('min-h-11');
   });
 });

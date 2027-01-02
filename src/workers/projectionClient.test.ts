@@ -2,7 +2,7 @@ import * as Comlink from 'comlink';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sampleProfile } from '@/schemas/__fixtures__/profile';
-import { startProjection } from '@/workers/projectionClient';
+import { startComparison, startProjection } from '@/workers/projectionClient';
 
 const input = { profile: sampleProfile, horizonPeriods: 12, seed: 1 };
 const answer = { ok: false, reason: 'too-large' } as const;
@@ -25,7 +25,7 @@ class FakeWorker {
     readonly url: URL,
     readonly options: WorkerOptions,
   ) {
-    Comlink.expose({ runProjection: this.run }, this.channel.port2);
+    Comlink.expose({ runProjection: this.run, runComparison: this.run }, this.channel.port2);
     workers.push(this);
   }
 
@@ -113,6 +113,28 @@ describe('startProjection (AC-15, EC-14)', () => {
   it('rejects and stops the worker when the call throws', async () => {
     reply = () => Promise.reject(new Error('boom'));
     await expect(startProjection(input).result).rejects.toThrow('boom');
+    expect(onlyWorker().terminate).toHaveBeenCalledOnce();
+  });
+});
+
+describe('startComparison (AC-11)', () => {
+  it('passes the input to the same worker file, and stops it after the result', async () => {
+    await expect(startComparison(input).result).resolves.toEqual(answer);
+    const worker = onlyWorker();
+    expect(worker.url.pathname).toMatch(/projection\.worker\.ts$/);
+    expect(worker.run).toHaveBeenCalledExactlyOnceWith(input);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it('stops the worker when it is cancelled', () => {
+    reply = () => new Promise(() => undefined);
+    startComparison(input).cancel();
+    expect(onlyWorker().terminate).toHaveBeenCalledOnce();
+  });
+
+  it('rejects and stops the worker on an error', async () => {
+    reply = () => Promise.reject(new Error('boom'));
+    await expect(startComparison(input).result).rejects.toThrow('boom');
     expect(onlyWorker().terminate).toHaveBeenCalledOnce();
   });
 });

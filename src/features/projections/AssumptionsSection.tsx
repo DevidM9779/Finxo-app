@@ -15,9 +15,12 @@ const count = new Intl.NumberFormat('en-US');
 export function AssumptionsSection({
   profile,
   horizonPeriods,
+  extraLines = [],
 }: {
   profile: FinancialProfile;
   horizonPeriods: number;
+  /** Assumptions that only the calling screen has. */
+  extraLines?: readonly string[];
 }) {
   const headingId = useId();
   const open = useProjectionStore((state) => state.openAssumptions);
@@ -38,6 +41,7 @@ export function AssumptionsSection({
     'Social Security is left out. Any benefit would come on top of this estimate.',
     'Fund fees, taxes on growth and withdrawals, and yearly IRS limits are left out.',
     `${count.format(runs)} simulated markets, built from blocks of ${String(blockYears)} ${blockYears === 1 ? 'year' : 'years'} in a row`,
+    ...extraLines,
   ];
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">

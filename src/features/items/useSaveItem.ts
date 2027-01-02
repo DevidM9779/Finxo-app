@@ -21,12 +21,14 @@ export function useSaveItem<Values extends FieldValues, Result>(
   { handleSubmit, formState: { isDirty, isSubmitting } }: UseFormReturn<Values, unknown, Result>,
   edit: (profile: FinancialProfile, result: Result) => FinancialProfile,
   onSaved: () => void,
+  /** A reason to refuse the edited profile that the schema doesn't know (spec 008, AC-9). */
+  check?: (edited: FinancialProfile) => string | null,
 ) {
   /** Why the last Save was refused, when no single field is to blame. */
   const [problem, setProblem] = useState<string | null>(null);
   const save = async (result: Result) => {
     setProblem(null);
-    const reason = await saveEdit((profile) => edit(profile, result));
+    const reason = await saveEdit((profile) => edit(profile, result), check);
     if (reason === null) {
       onSaved();
     } else {

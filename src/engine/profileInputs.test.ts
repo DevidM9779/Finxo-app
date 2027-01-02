@@ -255,3 +255,15 @@ describe('toDebtInput', () => {
     );
   });
 });
+
+describe('toDebtInput with ExtraPayments', () => {
+  it('passes them to the debt engine, none by default', () => {
+    const [debt] = sampleProfile.debts;
+    if (!debt) {
+      throw new Error('sampleProfile has a Debt');
+    }
+    const extra = { kind: 'lump-sum' as const, amount: cents(100), atPeriod: 3 };
+    expect(toDebtInput(debt, 12).extraPayments).toEqual([]);
+    expect(toDebtInput(debt, 12, [extra]).extraPayments).toEqual([extra]);
+  });
+});

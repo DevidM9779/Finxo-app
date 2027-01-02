@@ -1,7 +1,9 @@
 import { useId } from 'react';
+import { Link } from 'react-router';
 
 import type { DollarView } from '@/features/projections/chartPoints';
 import { allDebtsPaidText, endText, payoffText } from '@/features/projections/projectionText';
+import { LINK_CLASS } from '@/features/projections/styles';
 import { formatWholeDollars } from '@/lib/format';
 import type { FinancialProfile } from '@/schemas/profile';
 import type { Projection } from '@/schemas/projection';
@@ -39,6 +41,9 @@ export function DebtsSection({
             {payoffText(debt, view, span).map((line) => (
               <p key={line}>{line}</p>
             ))}
+            <Link to={`/debt/${debt.debtId}`} className={LINK_CLASS}>
+              What this debt costs
+            </Link>
           </li>
         ))}
       </ul>

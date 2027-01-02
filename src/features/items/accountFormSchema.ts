@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { centsToDollarString } from '@/engine/money';
 import { choiceInput, fieldReader, optionalNameInput } from '@/features/items/inputs';
-import { dollarInput } from '@/lib/dollarInput';
+import { dollarInput, positiveDollarInput } from '@/lib/dollarInput';
 import { ACCOUNT_TYPE_NAMES } from '@/lib/itemNames';
 import { bpsToPercentString, parsePercent } from '@/lib/percent';
 import { percentInput } from '@/lib/percentInput';
@@ -152,8 +152,15 @@ const FIELD_OF_PATH: Record<string, keyof AccountFormValues> = {
 /**
  * Turns the typed strings into a valid Account with the given id. `earnerIds` are the Earners of the
  * profile: the only one is filled in, and between two the user must choose (AC-10).
+ *
+ * `forScenario` is the form of "Add an account" (spec 008, AC-16): it asks for no balance, the
+ * contribution must be above 0, and a savings Account is all cash, like the simulated pot.
  */
-export const accountFormSchema = (id: string, earnerIds: readonly string[]) =>
+export const accountFormSchema = (
+  id: string,
+  earnerIds: readonly string[],
+  { forScenario = false }: { forScenario?: boolean } = {},
+) =>
   AccountFieldsSchema.transform((values, ctx): ProfileAccount => {
     const reader = fieldReader(ctx);
     const { read, hasProblems } = reader;
@@ -168,13 +175,18 @@ export const accountFormSchema = (id: string, earnerIds: readonly string[]) =>
       : otherEarnerIds.length === 0
         ? firstEarnerId
         : read('earnerId', values.earnerId, choiceInput(z.enum(earnerIds)));
-    const balance = read('balance', values.balance, dollarInput);
+    const balance = forScenario ? 0 : read('balance', values.balance, dollarInput);
     const monthlyContribution = read(
       'monthlyContribution',
       values.monthlyContribution,
-      dollarInput,
+      forScenario ? positiveDollarInput : dollarInput,
     );
-    const allocation = readAllocation(values, reader, ctx);
+    const isFixedMix = forScenario && type === 'savings';
+    const allocation = readAllocation(
+      isFixedMix ? { ...values, allocation: ALL_CASH } : values,
+      reader,
+      ctx,
+    );
     const tiers =
       isEmployerPlan(values.type) && values.employerMatch === 'tiers'
         ? values.tiers.map(({ matchRate, payShare }, index) => ({

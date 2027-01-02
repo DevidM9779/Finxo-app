@@ -1,4 +1,13 @@
-import { Area, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 
 import { cents } from '@/engine/money';
 import { CHART_HEIGHT, Y_AXIS_PROPS } from '@/features/projections/chartAxis';
@@ -10,7 +19,14 @@ import { useElementWidth } from '@/lib/useElementWidth';
  * A Band over time: the area from p10 to p90, and the median as a line, so the two differ by shape.
  * Screen readers get the table next to it instead.
  */
-export function BandChart({ points }: { points: readonly BandPoint[] }) {
+export function BandChart({
+  points,
+  zeroLine = false,
+}: {
+  points: readonly BandPoint[];
+  /** A line at $0, for a Band of differences. */
+  zeroLine?: boolean;
+}) {
   const [ref, width] = useElementWidth();
   const data = points.map(({ band, year }, index) => ({
     index,
@@ -46,6 +62,9 @@ export function BandChart({ points }: { points: readonly BandPoint[] }) {
             ) : null;
           }}
         />
+        {zeroLine ? (
+          <ReferenceLine y={0} stroke="var(--muted-foreground)" ifOverflow="extendDomain" />
+        ) : null}
         <Area
           dataKey="range"
           stroke="none"

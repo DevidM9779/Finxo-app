@@ -264,28 +264,24 @@ describe('estimateTaxes: huge values (EC-10)', () => {
 
   it('never lowers an estimated component when an Earner earns more (P11)', () => {
     fc.assert(
-      fc.property(
-        arbitraryInput(),
-        fc.integer({ min: 0, max: 1_000_000_000 }),
-        (input, raise) => {
-          const [first, ...rest] = input.earners;
-          if (first === undefined) {
-            throw new Error('TaxInput always has an Earner');
-          }
-          const raised: TaxInput = {
-            ...input,
-            earners: [
-              { ...first, grossMonthlyIncome: cents(first.grossMonthlyIncome + raise) },
-              ...rest,
-            ],
-          };
-          const before = estimateTaxes(input, taxYear2026);
-          const after = estimateTaxes(raised, taxYear2026);
-          for (const c of components) {
-            expect(after.components[c].amount).toBeGreaterThanOrEqual(before.components[c].amount);
-          }
-        },
-      ),
+      fc.property(arbitraryInput(), fc.integer({ min: 0, max: 1_000_000_000 }), (input, raise) => {
+        const [first, ...rest] = input.earners;
+        if (first === undefined) {
+          throw new Error('TaxInput always has an Earner');
+        }
+        const raised: TaxInput = {
+          ...input,
+          earners: [
+            { ...first, grossMonthlyIncome: cents(first.grossMonthlyIncome + raise) },
+            ...rest,
+          ],
+        };
+        const before = estimateTaxes(input, taxYear2026);
+        const after = estimateTaxes(raised, taxYear2026);
+        for (const c of components) {
+          expect(after.components[c].amount).toBeGreaterThanOrEqual(before.components[c].amount);
+        }
+      }),
     );
   });
 

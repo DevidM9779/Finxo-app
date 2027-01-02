@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
+import { DebtScreen } from '@/features/debts/DebtScreen';
 import { NumbersScreen } from '@/features/items/NumbersScreen';
 import { OnboardingScreen } from '@/features/onboarding/OnboardingScreen';
 import { ProjectionScreen } from '@/features/projections/ProjectionScreen';
 import { SankeyScreen } from '@/features/sankey/SankeyScreen';
+import { ScenarioScreen } from '@/features/scenarios/ScenarioScreen';
 import { cn } from '@/lib/utils';
 
 export function App() {
@@ -40,6 +42,22 @@ export function AppRoutes() {
         element={
           <Page width="max-w-3xl">
             <ProjectionScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/scenario"
+        element={
+          <Page width="max-w-3xl">
+            <ScenarioScreen />
+          </Page>
+        }
+      />
+      <Route
+        path="/debt/:debtId"
+        element={
+          <Page width="max-w-3xl">
+            <DebtScreen />
           </Page>
         }
       />

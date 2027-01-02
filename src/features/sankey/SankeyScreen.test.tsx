@@ -10,14 +10,16 @@ import { choice, fill, select, tapSave } from '@/features/items/__fixtures__/ope
 import { useItemsStore } from '@/features/items/itemsStore';
 import { goldenProfile } from '@/features/sankey/__fixtures__/goldenGraph';
 import { SankeyScreen } from '@/features/sankey/SankeyScreen';
+import { useScenarioStore } from '@/features/scenarios/scenarioStore';
 import { useSankeyStore } from '@/features/sankey/sankeyStore';
-import { sampleIds, sampleProfile } from '@/schemas/__fixtures__/profile';
+import { sampleIds, sampleProfile, testId } from '@/schemas/__fixtures__/profile';
 import type { FinancialProfile } from '@/schemas/profile';
 
 beforeEach(async () => {
   await db.profiles.clear();
   useSankeyStore.setState(useSankeyStore.getInitialState());
   useItemsStore.setState(useItemsStore.getInitialState());
+  useScenarioStore.setState(useScenarioStore.getInitialState());
 });
 
 function renderScreen() {
@@ -27,6 +29,8 @@ function renderScreen() {
         <Route path="/" element={<SankeyScreen />} />
         <Route path="/start" element={<p>The start form</p>} />
         <Route path="/numbers" element={<p>Every item</p>} />
+        <Route path="/scenario" element={<p>The scenario screen</p>} />
+        <Route path="/debt/:debtId" element={<p>The debt screen</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -310,5 +314,62 @@ describe('SankeyScreen', () => {
     renderScreen();
     expect(screen.getByText('Loading…')).toBeInTheDocument();
     expect(await screen.findByText('The start form')).toBeInTheDocument();
+  });
+});
+
+describe('a Change from the Sankey (spec 008, AC-30)', () => {
+  const withoutChanges: FinancialProfile = { ...sampleProfile, scenarios: [] };
+  const twoInGroceries: FinancialProfile = {
+    ...withoutChanges,
+    expenses: [
+      ...sampleProfile.expenses,
+      { id: testId(200), name: 'Market', category: 'groceries', monthlyAmount: cents(5_000) },
+    ],
+  };
+
+  it.each([
+    ['a Debt', /^Credit card/, 'Pay extra on a debt', 'Debt', 'Credit card', 'Amount'],
+    [
+      'an Account',
+      /^Roth IRA/,
+      'Change a contribution',
+      'Account',
+      'Roth IRA',
+      'New monthly amount',
+    ],
+    ['an Expense', /^Groceries/, 'Change an expense', 'Expense', 'Groceries', 'New monthly amount'],
+  ])(
+    'opens the form for %s filled in, and goes to /scenario after a Save',
+    async (_, nodeName, title, label, item, amount) => {
+      const user = userEvent.setup();
+      await openWith(withoutChanges);
+      await user.click(nodeButton(nodeName));
+      await user.click(screen.getByRole('button', { name: 'Try a change' }));
+      expect(screen.getByRole('dialog')).toHaveAccessibleName(title);
+      expect(select(label)).toHaveDisplayValue(item);
+      await fill(user, amount, '50');
+      await tapSave(user);
+      expect(await screen.findByText('The scenario screen')).toBeInTheDocument();
+    },
+  );
+
+  it('chooses none of two Expenses in a category', async () => {
+    const user = userEvent.setup();
+    await openWith(twoInGroceries);
+    await user.click(nodeButton(/^Groceries/));
+    await user.click(screen.getByRole('button', { name: 'Try a change' }));
+    expect(select('Expense')).toHaveDisplayValue('Choose an expense');
+    expect([...select('Expense').querySelectorAll('option')].slice(1, 3)).toSatisfy(
+      (options: HTMLOptionElement[]) =>
+        options.map((option) => option.textContent).join() === 'Groceries,Market',
+    );
+  });
+
+  it('goes to what a Debt costs', async () => {
+    const user = userEvent.setup();
+    await openWith(withoutChanges);
+    await user.click(nodeButton(/^Credit card/));
+    await user.click(screen.getByRole('link', { name: 'What this debt costs' }));
+    expect(await screen.findByText('The debt screen')).toBeInTheDocument();
   });
 });

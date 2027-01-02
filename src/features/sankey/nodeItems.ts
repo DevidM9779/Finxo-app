@@ -1,6 +1,7 @@
 import type { ItemList } from '@/db/putInProfile';
 import { ADD_LABELS, hasRoom, limitLine } from '@/features/items/itemLists';
 import type { OpenSheet } from '@/features/items/itemsStore';
+import type { OpenChangeForm } from '@/features/scenarios/scenarioStore';
 import type { FlowNode } from '@/schemas/flowGraph';
 import type { FinancialProfile } from '@/schemas/profile';
 import type { ExpenseCategory } from '@/schemas/profileItems';
@@ -42,6 +43,40 @@ export function nodeItems(node: FlowNode, profile: FinancialProfile): NodeItems 
     case 'unallocated':
     case 'shortfall':
       return { shortcuts: [], limit: null };
+  }
+}
+
+/** The form that "Try a change" on a Node opens, if there is anything to change (spec 008, AC-30). */
+export function changeForm(node: FlowNode, profile: FinancialProfile): OpenChangeForm | null {
+  switch (node.kind) {
+    case 'debt':
+      // Nothing is owed on a Debt with a balance of 0 (EC-9).
+      return profile.debts.some(({ id, balance }) => id === node.debtId && balance > 0)
+        ? { kind: 'add', change: 'extra-payment', targetId: node.debtId }
+        : null;
+    case 'account':
+      return { kind: 'add', change: 'contribution-amount', targetId: node.accountId };
+    case 'expense': {
+      // Benefit premiums aren't Expenses, so no category matches them.
+      const ids = profile.expenses
+        .filter(({ category }) => category === node.group)
+        .map(({ id }) => id);
+      const [first, ...rest] = ids;
+      if (first === undefined) {
+        return null;
+      }
+      return {
+        kind: 'add',
+        change: 'expense-amount',
+        ...(rest.length === 0 ? { targetId: first } : { first: ids }),
+      };
+    }
+    case 'income':
+    case 'pool':
+    case 'tax':
+    case 'unallocated':
+    case 'shortfall':
+      return null;
   }
 }
 

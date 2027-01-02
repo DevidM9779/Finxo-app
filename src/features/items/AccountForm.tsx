@@ -2,6 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { addAccountToScenario } from '@/db/changeScenario';
 import { addItem, replaceItem } from '@/db/putInProfile';
 import {
   accountFormSchema,
@@ -15,6 +16,7 @@ import { AllocationFields } from '@/features/items/AllocationFields';
 import { EmployerMatchFields } from '@/features/items/EmployerMatchFields';
 import { ItemFormFrame } from '@/features/items/ItemFormFrame';
 import { useSaveItem, type ItemFormProps } from '@/features/items/useSaveItem';
+import { contributionSaveProblem } from '@/features/scenarios/contributionProblem';
 import { ACCOUNT_TYPE_NAMES } from '@/lib/itemNames';
 import { formatMonth } from '@/lib/startMonth';
 import { AccountTypeSchema } from '@/schemas/account';
@@ -37,8 +39,21 @@ const HSA_FUNDING = [
 ];
 
 /** Adds or edits an Account. */
-export function AccountForm({ item, profile, onClose, onSaved }: ItemFormProps<ProfileAccount>) {
+export function AccountForm({
+  item,
+  profile,
+  onClose,
+  onSaved,
+  forScenario = false,
+}: ItemFormProps<ProfileAccount> & {
+  /** "Add an account" of a Scenario: no balance, and the contribution becomes a Change (AC-16). */
+  forScenario?: boolean;
+}) {
   const [id] = useState(() => item?.id ?? crypto.randomUUID());
+  const [scenarioIds] = useState(() => ({
+    changeId: crypto.randomUUID(),
+    scenarioId: crypto.randomUUID(),
+  }));
   const { earners } = profile;
   const initialValues = accountFormValues(item);
   const form = useForm<AccountFormValues, unknown, ProfileAccount>({
@@ -46,17 +61,33 @@ export function AccountForm({ item, profile, onClose, onSaved }: ItemFormProps<P
       accountFormSchema(
         id,
         earners.map((earner) => earner.id),
+        { forScenario },
       ),
     ),
     defaultValues: initialValues,
   });
-  const { register, control, formState, getValues, setValue } = form;
+  const { register, control, formState, getValues, setValue, setError } = form;
   const { errors } = formState;
   const frame = useSaveItem(
     form,
-    (current, account) =>
-      item ? replaceItem(current, 'accounts', account) : addItem(current, 'accounts', account),
+    (current, account) => {
+      if (forScenario) {
+        return addAccountToScenario(current, account, scenarioIds);
+      }
+      return item
+        ? replaceItem(current, 'accounts', account)
+        : addItem(current, 'accounts', account);
+    },
     onSaved,
+    forScenario
+      ? (edited) => {
+          const reason = contributionSaveProblem(edited, id);
+          if (reason !== null) {
+            setError('monthlyContribution', { type: 'custom', message: reason });
+          }
+          return reason;
+        }
+      : undefined,
   );
 
   /** True while "All cash" was selected by the form, not by the user (AC-9). */
@@ -76,12 +107,20 @@ export function AccountForm({ item, profile, onClose, onSaved }: ItemFormProps<P
   const type = TYPES.find((option) => option === values.type);
   return (
     <ItemFormFrame
-      title={item ? `Edit ${item.name}` : 'Add account'}
+      title={item ? `Edit ${item.name}` : forScenario ? 'Add an account' : 'Add account'}
       onClose={onClose}
       removal={item ? { profile, list: 'accounts', item, onRemoved: onSaved } : undefined}
-      balancesFrom={profile.startMonth}
+      balancesFrom={forScenario ? undefined : profile.startMonth}
       {...frame}
+      // What is already said at the contribution isn't said again below.
+      problem={frame.problem === errors.monthlyContribution?.message ? null : frame.problem}
     >
+      {forScenario ? (
+        <p className="text-sm text-muted-foreground">
+          It is also added to Your numbers with a balance of $0.00, so your future without changes
+          stays the same.
+        </p>
+      ) : null}
       <SelectField
         label="Type"
         placeholder="Choose a type"
@@ -111,25 +150,31 @@ export function AccountForm({ item, profile, onClose, onSaved }: ItemFormProps<P
           error={errors.earnerId}
         />
       ) : null}
-      <DollarField
-        label={`Balance in ${formatMonth(profile.startMonth)}`}
-        registration={register('balance')}
-        error={errors.balance}
-      />
+      {forScenario ? null : (
+        <DollarField
+          label={`Balance in ${formatMonth(profile.startMonth)}`}
+          registration={register('balance')}
+          error={errors.balance}
+        />
+      )}
       <DollarField
         label="Monthly contribution"
         hint="What you put in, without any employer match. Finxo doesn't check yearly IRS limits."
         registration={register('monthlyContribution')}
         error={errors.monthlyContribution}
       />
-      <AllocationFields
-        control={control}
-        register={register}
-        errors={errors}
-        onChoose={() => {
-          setCashFilledIn(false);
-        }}
-      />
+      {forScenario && values.type === 'savings' ? (
+        <p className="text-sm">Counted as all cash. You can change that in Your numbers.</p>
+      ) : (
+        <AllocationFields
+          control={control}
+          register={register}
+          errors={errors}
+          onChoose={() => {
+            setCashFilledIn(false);
+          }}
+        />
+      )}
       {isEmployerPlan(values.type) ? (
         <EmployerMatchFields control={control} register={register} errors={errors} />
       ) : null}

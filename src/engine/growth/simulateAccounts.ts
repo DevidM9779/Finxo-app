@@ -116,6 +116,8 @@ export interface AccountsSimulation {
   net: SignedBand[];
   /** Nominal, per Period. */
   uncoveredShortfall: Band[];
+  /** The amounts behind `net`: per Period, one for every run. A Comparison subtracts them. */
+  netRuns: Float64Array[];
 }
 
 /**
@@ -131,6 +133,9 @@ export interface AccountsSimulation {
  * balance below 0: that part is the UncoveredShortfall, which doesn't grow and is paid back first
  * (ADR 0023). The Account itself shows 0 then.
  *
+ * `contributions[i][period]` replaces the `monthlyContribution` of Account `i`, in the Start month's
+ * dollars (ADR 0024). An Account without a list keeps its own amount.
+ *
  * Every money amount is rounded once per Period. Throws a `RangeError` if an amount leaves the
  * safe-integer range.
  */
@@ -138,6 +143,7 @@ export function simulateAccounts(
   input: GrowthSimulationInput,
   dataset: HistoricalReturns,
   cashFlow?: CashFlow,
+  contributions?: readonly (readonly Cents[])[],
 ): AccountsSimulation {
   const { accounts, horizonPeriods, assumptions, seed } = input;
   const { inflationBps, runs, blockYears } = assumptions;
@@ -151,6 +157,7 @@ export function simulateAccounts(
   const total: GrowthSeries = { todaysDollars: [], nominal: [] };
   const net: SignedBand[] = [];
   const uncoveredShortfall: Band[] = [];
+  const netRuns: Float64Array[] = [];
 
   for (let period = 0; period < horizonPeriods; period += 1) {
     const pathYear = Math.floor(period / PERIODS_PER_YEAR);
@@ -163,7 +170,9 @@ export function simulateAccounts(
 
     for (const [index, state] of states.entries()) {
       const { account, grossMonthlyIncome = 0 } = state.input;
-      const contribution = roundCents(account.monthlyContribution * contributionLevel);
+      const changed = contributions?.[index];
+      const monthly = changed ? cents(itemAt(changed, period)) : account.monthlyContribution;
+      const contribution = roundCents(monthly * contributionLevel);
       const pay = roundCents(grossMonthlyIncome * contributionLevel);
       const match = employerMatch(contribution, pay, account.employerMatch?.tiers ?? []);
       const flow =
@@ -201,7 +210,9 @@ export function simulateAccounts(
         ),
       );
     const totalBand = nearestRankBand(sumPerRun(zeroOrMore));
-    net.push(nearestRankBand(sumPerRun((balance) => balance)));
+    const netPerRun = sumPerRun((balance) => balance);
+    netRuns.push(netPerRun);
+    net.push(nearestRankBand(netPerRun));
     const receiving = cashFlow && states[cashFlow.accountIndex];
     uncoveredShortfall.push(
       receiving
@@ -222,5 +233,6 @@ export function simulateAccounts(
     projection: { accounts: states.map(({ series }) => series), total },
     net,
     uncoveredShortfall,
+    netRuns,
   };
 }

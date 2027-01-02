@@ -9,6 +9,9 @@ import type { Projection } from '@/schemas/projection';
 
 /** The sentences of the Projection screen that depend on data (spec 007, "Copy"). */
 
+/** Where an amount is more than the engine can add up. */
+export const TOO_LARGE_TEXT = 'That amount is too large to estimate.';
+
 /** The name of the SpareCashAccount that a Projection used. */
 export function spareCashName(profile: FinancialProfile, { spareCashAccountId }: Projection) {
   return profile.accounts.find(({ id }) => id === spareCashAccountId)?.name ?? SIMULATED_POT_NAME;
@@ -24,6 +27,20 @@ function emptyBy(
   return row ? formatMonth(addMonths(startMonth, row.period)) : null;
 }
 
+/** When the SpareCashAccount runs out, in a Projection where it does. */
+export function emptyAccountText(profile: FinancialProfile, projection: Projection): string | null {
+  const account = spareCashName(profile, projection);
+  const median = emptyBy(projection, 'p50', profile.startMonth);
+  const weaker = emptyBy(projection, 'p90', profile.startMonth);
+  const empty = median
+    ? `In this simulation, ${account} is empty by ${median}.`
+    : weaker && `In weaker markets, ${account} could be empty by ${weaker}.`;
+  return (
+    empty &&
+    `${empty} What is missing after that counts as money owed and lowers your net worth. Real borrowing would also cost interest.`
+  );
+}
+
 /** What happens to SpareCash, or where a Shortfall comes from. None at exactly 0 (EC-8). */
 export function spareCashText(profile: FinancialProfile, projection: Projection): string[] {
   const { firstSpareCash } = projection;
@@ -37,17 +54,8 @@ export function spareCashText(profile: FinancialProfile, projection: Projection)
     return [];
   }
   const shortfall = `An estimated ${formatCents(cents(Math.abs(firstSpareCash)))} a month more goes out than comes in. This projection takes it from ${account}.`;
-  const median = emptyBy(projection, 'p50', profile.startMonth);
-  const weaker = emptyBy(projection, 'p90', profile.startMonth);
-  const empty = median
-    ? `In this simulation, ${account} is empty by ${median}.`
-    : weaker && `In weaker markets, ${account} could be empty by ${weaker}.`;
-  return empty
-    ? [
-        shortfall,
-        `${empty} What is missing after that counts as money owed and lowers your net worth. Real borrowing would also cost interest.`,
-      ]
-    : [shortfall];
+  const empty = emptyAccountText(profile, projection);
+  return empty ? [shortfall, empty] : [shortfall];
 }
 
 /** When one Debt is paid off, and what it costs until then. */

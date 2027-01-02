@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { Link, Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 
 import { buildFlowGraph } from '@/engine/cashflow/buildFlowGraph';
 import { taxYear2026 } from '@/engine/tax/taxYear2026';
@@ -11,6 +11,8 @@ import { NodeSheet } from '@/features/sankey/NodeSheet';
 import { SankeyDiagram } from '@/features/sankey/SankeyDiagram';
 import { TAX_SETTINGS, useSankeyStore } from '@/features/sankey/sankeyStore';
 import { TaxForm } from '@/features/sankey/TaxForm';
+import { ChangeSheets } from '@/features/scenarios/ChangeSheets';
+import { useScenarioStore, type OpenChangeForm } from '@/features/scenarios/scenarioStore';
 import { formatCents } from '@/lib/format';
 import { FILING_STATUS_NAMES } from '@/lib/itemNames';
 import { bpsToPercentString } from '@/lib/percent';
@@ -72,6 +74,12 @@ function Month({ profile }: { profile: FinancialProfile }) {
           >
             Your numbers
           </Link>
+          <Link
+            to="/scenario"
+            className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            Try changes
+          </Link>
         </nav>
       </div>
       {graph ? (
@@ -105,6 +113,9 @@ function MonthGraph({
   const clear = useSankeyStore((state) => state.clear);
   const itemSheet = useItemsStore((state) => state.sheet);
   const openItemSheet = useItemsStore((state) => state.open);
+  const changeForm = useScenarioStore((state) => state.form);
+  const openChangeForm = useScenarioStore((state) => state.open);
+  const navigate = useNavigate();
 
   const node = graph.nodes.find(({ id }) => id === selected);
   const isGone = selected !== null && selected !== TAX_SETTINGS && !node;
@@ -120,7 +131,7 @@ function MonthGraph({
 
   const savedMessage = useSavedMessage({
     headingRef,
-    sheetIsOpen: selected !== null || itemSheet !== null,
+    sheetIsOpen: selected !== null || itemSheet !== null || changeForm !== null,
     content: graph,
   });
   const open = (nodeId: string) => {
@@ -132,6 +143,10 @@ function MonthGraph({
   const openItem = (sheet: OpenSheet) => {
     clear();
     openItemSheet(sheet);
+  };
+  const tryChange = (form: OpenChangeForm) => {
+    clear();
+    openChangeForm(form);
   };
   const onSaved = () => {
     clear();
@@ -179,9 +194,16 @@ function MonthGraph({
           onClose={clear}
           onSaved={onSaved}
           onOpenItem={openItem}
+          onTryChange={tryChange}
         />
       ) : null}
       <ItemSheets profile={profile} onSaved={savedMessage.show} />
+      <ChangeSheets
+        profile={profile}
+        onSaved={() => {
+          void navigate('/scenario');
+        }}
+      />
       {selected === TAX_SETTINGS ? (
         <Sheet title="Tax settings" onClose={clear}>
           <TaxForm assumptions={profile.assumptions} onSaved={onSaved} />

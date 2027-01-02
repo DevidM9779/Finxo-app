@@ -70,6 +70,12 @@ function Numbers({ profile }: { profile: FinancialProfile }) {
             >
               See your future
             </Link>
+            <Link
+              to="/scenario"
+              className="inline-flex min-h-11 items-center rounded-md font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              Try changes
+            </Link>
           </nav>
         </div>
         <p className="text-sm text-muted-foreground">

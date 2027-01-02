@@ -5,12 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { cents } from '@/engine/money';
 import type { OpenSheet } from '@/features/items/itemsStore';
+import type { OpenChangeForm } from '@/features/scenarios/scenarioStore';
 import { goldenProfile, graphOf, nodeIn } from '@/features/sankey/__fixtures__/goldenGraph';
 import { NodeSheet } from '@/features/sankey/NodeSheet';
 import { sampleIds, sampleProfile, testId } from '@/schemas/__fixtures__/profile';
 import { FinancialProfileSchema, type FinancialProfile } from '@/schemas/profile';
 
 const onOpenItem = vi.fn<(sheet: OpenSheet) => void>();
+const onTryChange = vi.fn<(form: OpenChangeForm) => void>();
 
 function renderSheet(profile: FinancialProfile, nodeId: string) {
   const graph = graphOf(profile);
@@ -23,6 +25,7 @@ function renderSheet(profile: FinancialProfile, nodeId: string) {
         onClose={vi.fn()}
         onSaved={vi.fn()}
         onOpenItem={onOpenItem}
+        onTryChange={onTryChange}
       />
     </MemoryRouter>,
   );
@@ -148,9 +151,9 @@ describe('the item forms behind a Node (spec 006, AC-25)', () => {
     ['gross-pay', ['Edit You', 'Add earner']],
     ['expense:benefit-premiums', ['Edit You']],
     ['other-income', ['Edit Rental income', 'Add other income']],
-    ['expense:housing', ['Edit Property tax and insurance', 'Add expense']],
-    [cardId, ['Edit details']],
-    [`account:${sampleIds.account401k}`, ['Edit details']],
+    ['expense:housing', ['Edit Property tax and insurance', 'Add expense', 'Try a change']],
+    [cardId, ['Edit details', 'Try a change', 'What this debt costs']],
+    [`account:${sampleIds.account401k}`, ['Edit details', 'Try a change']],
     ['employer-match', ['Edit 401(k)']],
     ['unallocated', ['Your numbers']],
     ['take-home-pay', []],
@@ -189,5 +192,72 @@ describe('the item forms behind a Node (spec 006, AC-25)', () => {
     const sheet = renderSheet(full, 'other-income');
     expect(shortcutsIn(sheet)).toHaveLength(20);
     expect(sheet).toHaveTextContent("You've reached the limit of 20 other incomes.");
+  });
+});
+
+describe('a Change behind a Node (spec 008, AC-30)', () => {
+  it.each([
+    [cardId, { kind: 'add', change: 'extra-payment', targetId: sampleIds.creditCard }],
+    [
+      `account:${sampleIds.rothIra}`,
+      { kind: 'add', change: 'contribution-amount', targetId: sampleIds.rothIra },
+    ],
+    ['expense:housing', { kind: 'add', change: 'expense-amount', targetId: sampleIds.housing }],
+  ] as const)('%s: "Try a change" opens its form, filled in', async (nodeId, expected) => {
+    onTryChange.mockClear();
+    const sheet = renderSheet(sampleProfile, nodeId);
+    await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Try a change' }));
+    expect(onTryChange.mock.calls).toEqual([[expected]]);
+  });
+
+  it('offers both Expenses of a category first, with none chosen', async () => {
+    onTryChange.mockClear();
+    const second = { ...sampleProfile.expenses[0], id: testId(200), name: 'Repairs' };
+    const profile = FinancialProfileSchema.parse({
+      ...sampleProfile,
+      expenses: [...sampleProfile.expenses, second],
+    });
+    const sheet = renderSheet(profile, 'expense:housing');
+    await userEvent.setup().click(within(sheet).getByRole('button', { name: 'Try a change' }));
+    expect(onTryChange.mock.calls).toEqual([
+      [{ kind: 'add', change: 'expense-amount', first: [sampleIds.housing, testId(200)] }],
+    ]);
+  });
+
+  it('links a Debt to what it costs', () => {
+    const sheet = renderSheet(sampleProfile, cardId);
+    const link = within(sheet).getByRole('link', { name: 'What this debt costs' });
+    expect(link).toHaveAttribute('href', `/debt/${sampleIds.creditCard}`);
+    expect(link).toHaveClass('min-h-11');
+  });
+
+  it.each(['take-home-pay', 'gross-pay', 'expense:benefit-premiums', 'tax:federal', 'unallocated'])(
+    'offers no Change for %s',
+    (nodeId) => {
+      const sheet = renderSheet(sampleProfile, nodeId);
+      expect(within(sheet).queryByRole('button', { name: 'Try a change' })).toBeNull();
+    },
+  );
+});
+
+describe('a paid-off Debt (spec 008, EC-9)', () => {
+  it('offers no "Try a change"', () => {
+    // A Debt that owes nothing has no Flow, so the Node is that of the Debt while it was owed.
+    const graph = graphOf(sampleProfile);
+    const debts = sampleProfile.debts.map((debt) => ({ ...debt, balance: cents(0) }));
+    render(
+      <MemoryRouter>
+        <NodeSheet
+          node={nodeIn(graph, cardId)}
+          graph={graph}
+          profile={{ ...sampleProfile, debts, scenarios: [] }}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+          onOpenItem={onOpenItem}
+          onTryChange={onTryChange}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: 'Try a change' })).toBeNull();
   });
 });
